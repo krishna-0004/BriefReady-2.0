@@ -13,7 +13,7 @@ def route_node(state: AnalyzeGraphState) -> dict:
             req.conflict
             or (
                 req.importance in ("must", "should")
-                and req.status not in ("confirmed", "delegated", "not_relevant")
+                and req.status not in ("confirmed", "delegated", "not_relevant", "suggested")
             )
             or (req.status == "unclear")
         )

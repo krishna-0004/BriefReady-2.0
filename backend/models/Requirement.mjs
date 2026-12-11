@@ -89,6 +89,7 @@ export const REQUIREMENT_STATUSES = [
   'missing',
   'delegated',
   'not_relevant',
+  'suggested',
 ];
 
 const sourceQuoteSchema = new mongoose.Schema(

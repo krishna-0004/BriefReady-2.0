@@ -243,8 +243,25 @@ Returns `200`: `{ "brief": { "version": 2, "approved": false, ... } }`.
 #### `GET /api/projects/:id/brief/versions`
 Returns `200`: `{ "versions": [...] }` ordered newest first, each with its latest `approval` record if any.
 
-#### `GET /api/projects/:id/brief/pdf?version=n`
-Generates and returns a PDF document (`Content-Type: application/pdf`) for version `n` (or the latest version if omitted), including header, summary, all sections, confirmed checklist, open questions, approval record, and page numbers.
+#### `GET /api/projects/:id/brief/pdf?version=n&part=client|full`
+Generates and returns a PDF document (`Content-Type: application/pdf`) using embedded Noto Sans & Noto Sans Devanagari fonts.
+- `part=client` (default, also used by Telegram & Gmail connectors): renders the Cover, Summary Strip, Label Guide, and Part A (Client Brief — strictly excluding unconfirmed suggestions).
+- `part=full`: renders Cover + Part A + Part B (Developer Pack).
+- Uses the latest live data unless pinned to an older or approved version, and displays an explicit warning if the requested version is out of date.
+
+#### `GET /api/projects/:id/brief/developer-pack?version=n`
+Returns cached Part B generation state (`idle`, `partial`, `completed`, `failed`), per-batch statuses, staleness against live checklist edits, and saved sections.
+
+#### `POST /api/projects/:id/brief/developer-pack/generate`
+Generates all remaining incomplete batches or a single named batch (`"product_and_flows"`, `"architecture_and_design"`, `"delivery_and_traceability"`) and caches results per `BriefVersion`. If a later batch fails, completed batches remain preserved for Retry.
+Body:
+```json
+{
+  "version": 2,
+  "batch": "product_and_flows",
+  "force": false
+}
+```
 
 #### `POST /api/projects/:id/approve`
 Records explicit client approval or change request for the latest brief version. Rejects approving an old version (`409 STALE_VERSION`). Requesting changes reopens clarification (`stage: "review"`).
@@ -428,3 +445,6 @@ Required Header:
 | `502` | `AI_BAD_OUTPUT` | Groq returned invalid JSON/schema after 1 retry |
 | `503` | `AI_NOT_CONFIGURED` | `LLM_MODE=live` without valid `GROQ_API_KEY` |
 | `504` | `AI_TIMEOUT` | Groq request timed out |
+
+### `POST /developer-pack`
+Generates one structured batch (`product_and_flows`, `architecture_and_design`, or `delivery_and_traceability`) of Part B technical specifications from confirmed requirements, exclusions, palettes, open questions, and constraints in strict JSON matching Groq's schema mode. Returns `{ "batch", "productAndFlows", "architectureAndDesign", "deliveryAndTraceability", "meta" }`.

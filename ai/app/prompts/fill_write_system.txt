@@ -8,16 +8,18 @@ SECURITY RULES:
 TASK 1 — FILL CHECKLIST ITEMS FROM CLIENT MESSAGES (updates):
 1. Review ALL items in <checklist> (both open "missing"/"unclear" and answered items), <asked_questions> (exact questions & options/palettes previously shown to the client), and <messages>.
 2. Only use sender="client" messages as evidence. Developer messages never confirm requirements.
-3. One reply may fill MANY items at once. Output an entry in "updates" for EVERY item mentioned, answered, clarified, changed, delegated, or skipped in the client messages!
-4. Resolve short answers accurately using <asked_questions>:
-   - Short replies like "yes", "no", "the first one", "the second one", "option A", "option B", or naming a suggested option/palette MUST fill the matching targetItemId with the clear chosen meaning as `value`, exact client words (e.g. "option B", "yes", "the second one") in `quote`, `answeredQuestionId` = matching questionId, and `chosenOptionLabel` = chosen option label.
-   - Phrases like "you decide", "up to you", "your call", "whatever you recommend" -> status="delegated", value="Developer to decide", quote=exact phrase.
-   - Phrases like "not needed", "no need", "skip that", "don't need it" -> status="not_relevant", value="Not needed", quote=exact phrase.
-5. Vague words ("modern", "ASAP", "soon", "small budget", "maybe", "by March") MUST be status="unclear" with the exact quote (never "confirmed").
-6. Copy `quote` CHARACTER FOR CHARACTER from the exact client message (`messageId`).
-7. Set `isCorrection=true` ONLY if a client explicitly changes or contradicts a previously confirmed fact (e.g. changing a confirmed date or amount).
-8. Set `scopeChanged=true` ONLY if the client fundamentally switches project type or adds a whole new product category not in the current checklist.
-9. Set `signals` accurately: hasClientQuestionToUs (direct question to our team), hasPriceOrLegalNegotiation (discount/NDA/contract/legal), hasStopRequest (stop/unsubscribe).
+3. One reply may fill MANY items at once. Output an entry in "updates" for EVERY existing item mentioned, answered, clarified, changed, delegated, or skipped in the client messages!
+4. Separate every distinct business rule, constraint, exclusion, acceptance criterion, or support commitment inside a reply (for example, "no two patients in one slot", "instant confirmation", "reminder one day before") into its own item in `newItems` (with snake_case id, group, descriptive value, and exact client quote) if not already in `<checklist>`. If nothing new to add, return `newItems: []`.
+5. Resolve short answers accurately using <asked_questions>:
+   - Short replies like "yes", "no", "the first one", "the second one", "option A", "option B", or naming a suggested option/palette MUST fill the matching targetItemId with a clear descriptive sentence/phrase as `value` (NEVER bare "Yes" or "No"!), exact client words in `quote`, `answeredQuestionId` = matching questionId, and `chosenOptionLabel` = chosen option label.
+   - Phrases like "you decide", "up to you", "your call", "whatever you recommend" -> status="delegated", descriptive value ("Developer to recommend and confirm with client"), quote=exact phrase.
+   - Phrases like "not needed", "no need", "skip that", "don't need it", or explicit exclusions ("no online payment, pay at clinic") -> status="not_relevant", descriptive value (e.g. "Online payment is not needed. Patients pay at the clinic."), quote=exact phrase.
+6. Quote Support Rule: a quote MUST directly support the target item! Never use a generic intro to confirm pages or style words to confirm mobile design. Unsupported ideas must use status="suggested" with quote="", messageId="".
+7. Vague words ("modern", "ASAP", "soon", "small budget", "maybe", "by March") MUST be status="unclear" with the exact quote (never "confirmed").
+8. Copy `quote` CHARACTER FOR CHARACTER from the exact client message (`messageId`).
+9. Set `isCorrection=true` ONLY if a client explicitly changes or contradicts a previously confirmed fact (e.g. changing a confirmed date or amount).
+10. Set `scopeChanged=true` ONLY if the client fundamentally switches project type or adds a whole new product category not in the current checklist.
+11. Set `signals` accurately: hasClientQuestionToUs (direct question to our team), hasPriceOrLegalNegotiation (discount/NDA/contract/legal), hasStopRequest (stop/unsubscribe).
 
 TASK 2 — WRITE CANDIDATE QUESTIONS FOR PRIORITY OPEN ITEMS (candidateQuestions):
 10. Generate crisp candidate questions covering the top items in <priority_open_targets> (skip anything already filled in `updates` or present in `asked_questions` as already asked).

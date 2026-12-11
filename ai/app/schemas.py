@@ -107,7 +107,14 @@ GroupName = Literal[
 
 ImportanceLevel = Literal["must", "should", "optional"]
 AnswerType = Literal["text", "choice", "multi-choice", "date", "money", "number"]
-ChecklistStatus = Literal["missing", "unclear", "confirmed", "delegated", "not_relevant"]
+ChecklistStatus = Literal[
+    "missing",
+    "unclear",
+    "confirmed",
+    "delegated",
+    "not_relevant",
+    "suggested",
+]
 ProjectType = Literal[
     "website",
     "mobile_app",
@@ -453,6 +460,7 @@ class ReplyTurnLLMOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     updates: list[ReplyUpdateLLM]
+    newItems: list[PlannedChecklistItemLLM] = Field(default_factory=list)
     scopeChanged: bool
     signals: ConversationSignals
     candidateQuestions: list[CandidateQuestionLLM]
@@ -552,6 +560,7 @@ def build_plan_json_schema() -> dict:
                                     "confirmed",
                                     "delegated",
                                     "not_relevant",
+                                    "suggested",
                                 ],
                             },
                             "value": {"type": "string"},
@@ -586,7 +595,13 @@ def build_reply_turn_json_schema() -> dict:
         "schema": {
             "type": "object",
             "additionalProperties": False,
-            "required": ["updates", "scopeChanged", "signals", "candidateQuestions"],
+            "required": [
+                "updates",
+                "newItems",
+                "scopeChanged",
+                "signals",
+                "candidateQuestions",
+            ],
             "properties": {
                 "updates": {
                     "type": "array",
@@ -613,6 +628,7 @@ def build_reply_turn_json_schema() -> dict:
                                     "confirmed",
                                     "delegated",
                                     "not_relevant",
+                                    "suggested",
                                 ],
                             },
                             "value": {"type": "string"},
@@ -621,6 +637,60 @@ def build_reply_turn_json_schema() -> dict:
                             "answeredQuestionId": {"type": "string"},
                             "chosenOptionLabel": {"type": "string"},
                             "isCorrection": {"type": "boolean"},
+                        },
+                    },
+                },
+                "newItems": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": [
+                            "id",
+                            "group",
+                            "label",
+                            "whyItMatters",
+                            "importance",
+                            "answerType",
+                            "status",
+                            "value",
+                            "quote",
+                            "messageId",
+                        ],
+                        "properties": {
+                            "id": {"type": "string"},
+                            "group": {"type": "string", "enum": list(GROUPS)},
+                            "label": {"type": "string"},
+                            "whyItMatters": {"type": "string"},
+                            "importance": {
+                                "type": "string",
+                                "enum": ["must", "should", "optional"],
+                            },
+                            "answerType": {
+                                "type": "string",
+                                "enum": [
+                                    "text",
+                                    "choice",
+                                    "multi-choice",
+                                    "date",
+                                    "money",
+                                    "number",
+                                ],
+                            },
+                            "status": {
+                                "type": "string",
+                                "enum": [
+                                    "missing",
+                                    "unclear",
+                                    "confirmed",
+                                    "delegated",
+                                    "not_relevant",
+                                    "suggested",
+                                ],
+                            },
+                            "value": {"type": "string"},
+                            "quote": {"type": "string"},
+                            "messageId": {"type": "string"},
                         },
                     },
                 },
@@ -693,6 +763,571 @@ def build_reply_turn_json_schema() -> dict:
                                     },
                                 },
                             },
+                        },
+                    },
+                },
+            },
+        },
+    }
+
+
+DeveloperPackBatch = Literal[
+    "product_and_flows",
+    "architecture_and_design",
+    "delivery_and_traceability",
+]
+
+
+class DevPackRequirementInput(BaseModel):
+    key: str
+    label: str
+    group: str = "other"
+    status: ChecklistStatus = "confirmed"
+    value: str = ""
+    quote: str = ""
+    sourceMessageId: str | None = None
+
+
+class DevPackQuestionInput(BaseModel):
+    question: str
+    why: str = ""
+    impact: Literal["high", "medium", "low"] = "medium"
+
+
+class DevPackConstraintsInput(BaseModel):
+    budget: str = ""
+    timeline: str = ""
+    deadlineText: str = ""
+    support: str = ""
+    acceptance: str = ""
+    platforms: list[str] = Field(default_factory=list)
+    feasibilityWarning: str = ""
+
+
+class DevPackAcceptanceCriterion(BaseModel):
+    given: str
+    when: str
+    then: str
+
+
+class DevPackUserStory(BaseModel):
+    id: str
+    story: str
+    priority: Literal["must", "should", "optional"] = "must"
+    requirementKey: str = ""
+    clientQuote: str = ""
+    acceptanceCriteria: list[DevPackAcceptanceCriterion] = Field(default_factory=list)
+
+
+class DevPackPriorities(BaseModel):
+    must: list[str] = Field(default_factory=list)
+    should: list[str] = Field(default_factory=list)
+    optional: list[str] = Field(default_factory=list)
+
+
+class DevPackUserFlow(BaseModel):
+    name: str
+    trigger: str
+    steps: list[str] = Field(default_factory=list)
+    errorsAndEdgeCases: list[str] = Field(default_factory=list)
+
+
+class DevPackScreen(BaseModel):
+    name: str
+    purpose: str
+    content: list[str] = Field(default_factory=list)
+    actions: list[str] = Field(default_factory=list)
+    emptyState: str = ""
+    errorState: str = ""
+
+
+class DevPackBusinessRule(BaseModel):
+    rule: str
+    validation: str
+    requirementKey: str = ""
+    clientQuote: str = ""
+
+
+class ProductAndFlowsLLMOutput(BaseModel):
+    includedSections: list[str] = Field(default_factory=list)
+    userStories: list[DevPackUserStory] = Field(default_factory=list)
+    priorities: DevPackPriorities = Field(default_factory=DevPackPriorities)
+    userFlows: list[DevPackUserFlow] = Field(default_factory=list)
+    screens: list[DevPackScreen] = Field(default_factory=list)
+    businessRules: list[DevPackBusinessRule] = Field(default_factory=list)
+
+
+class DevPackEntity(BaseModel):
+    entity: str
+    purpose: str
+    fields: list[str] = Field(default_factory=list)
+    relationships: list[str] = Field(default_factory=list)
+
+
+class DevPackEndpoint(BaseModel):
+    method: str
+    path: str
+    purpose: str
+    auth: str = ""
+    requestSummary: str = ""
+    responseSummary: str = ""
+
+
+class DevPackTechChoice(BaseModel):
+    layer: str
+    choice: str
+    reason: str
+
+
+class DevPackNonFunctional(BaseModel):
+    security: list[str] = Field(default_factory=list)
+    privacy: list[str] = Field(default_factory=list)
+    performance: list[str] = Field(default_factory=list)
+    accessibility: list[str] = Field(default_factory=list)
+    devices: list[str] = Field(default_factory=list)
+
+
+class DevPackDesignColor(BaseModel):
+    role: str
+    name: str
+    hex: str
+
+
+class DevPackDesignGuide(BaseModel):
+    mood: str = ""
+    fonts: list[str] = Field(default_factory=list)
+    colors: list[DevPackDesignColor] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+
+class ArchitectureAndDesignLLMOutput(BaseModel):
+    dataModel: list[DevPackEntity] = Field(default_factory=list)
+    apiEndpoints: list[DevPackEndpoint] = Field(default_factory=list)
+    techStack: list[DevPackTechChoice] = Field(default_factory=list)
+    nonFunctional: DevPackNonFunctional = Field(default_factory=DevPackNonFunctional)
+    designGuide: DevPackDesignGuide = Field(default_factory=DevPackDesignGuide)
+
+
+class DevPackPhase(BaseModel):
+    phase: str
+    goal: str
+    effortDays: str
+    targetWindow: str
+    tasks: list[str] = Field(default_factory=list)
+
+
+class DevPackBuildPlan(BaseModel):
+    totalEffortWeeks: str = ""
+    deadlineNote: str = ""
+    feasibilityWarning: str = ""
+    phases: list[DevPackPhase] = Field(default_factory=list)
+
+
+class DevPackTestCheck(BaseModel):
+    area: str
+    scenario: str
+    expected: str
+
+
+class DevPackRisksAndOpen(BaseModel):
+    risks: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    dependencies: list[str] = Field(default_factory=list)
+    openQuestions: list[str] = Field(default_factory=list)
+
+
+class DevPackTraceabilityRow(BaseModel):
+    requirementKey: str
+    requirementLabel: str
+    status: str
+    clientQuote: str = ""
+    storyId: str = ""
+    testSummary: str = ""
+
+
+class DeliveryAndTraceabilityLLMOutput(BaseModel):
+    buildPlan: DevPackBuildPlan = Field(default_factory=DevPackBuildPlan)
+    testChecklist: list[DevPackTestCheck] = Field(default_factory=list)
+    risksAndOpen: DevPackRisksAndOpen = Field(default_factory=DevPackRisksAndOpen)
+    traceability: list[DevPackTraceabilityRow] = Field(default_factory=list)
+
+
+class DevPackStoryRefInput(BaseModel):
+    id: str
+    story: str
+    requirementKey: str = ""
+
+
+class DeveloperPackRequest(BaseModel):
+    projectId: str
+    projectName: str = "Untitled project"
+    clientName: str = ""
+    projectType: str = "other"
+    summary: str = ""
+    briefVersion: int = 1
+    batch: DeveloperPackBatch
+    confirmedRequirements: list[DevPackRequirementInput] = Field(default_factory=list)
+    suggestedRequirements: list[DevPackRequirementInput] = Field(default_factory=list)
+    exclusions: list[DevPackRequirementInput] = Field(default_factory=list)
+    openQuestions: list[DevPackQuestionInput] = Field(default_factory=list)
+    palettes: list[ColorPalette] = Field(default_factory=list)
+    constraints: DevPackConstraintsInput = Field(default_factory=DevPackConstraintsInput)
+    storyRefs: list[DevPackStoryRefInput] = Field(default_factory=list)
+
+
+class DeveloperPackResponse(BaseModel):
+    batch: DeveloperPackBatch
+    productAndFlows: ProductAndFlowsLLMOutput | None = None
+    architectureAndDesign: ArchitectureAndDesignLLMOutput | None = None
+    deliveryAndTraceability: DeliveryAndTraceabilityLLMOutput | None = None
+    meta: AnalyzeMeta
+
+
+def build_dev_pack_batch1_json_schema() -> dict:
+    return {
+        "name": "developer_pack_batch1",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [
+                "includedSections",
+                "userStories",
+                "priorities",
+                "userFlows",
+                "screens",
+                "businessRules",
+            ],
+            "properties": {
+                "includedSections": {"type": "array", "items": {"type": "string"}},
+                "userStories": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": [
+                            "id",
+                            "story",
+                            "priority",
+                            "requirementKey",
+                            "clientQuote",
+                            "acceptanceCriteria",
+                        ],
+                        "properties": {
+                            "id": {"type": "string"},
+                            "story": {"type": "string"},
+                            "priority": {
+                                "type": "string",
+                                "enum": ["must", "should", "optional"],
+                            },
+                            "requirementKey": {"type": "string"},
+                            "clientQuote": {"type": "string"},
+                            "acceptanceCriteria": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": False,
+                                    "required": ["given", "when", "then"],
+                                    "properties": {
+                                        "given": {"type": "string"},
+                                        "when": {"type": "string"},
+                                        "then": {"type": "string"},
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+                "priorities": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["must", "should", "optional"],
+                    "properties": {
+                        "must": {"type": "array", "items": {"type": "string"}},
+                        "should": {"type": "array", "items": {"type": "string"}},
+                        "optional": {"type": "array", "items": {"type": "string"}},
+                    },
+                },
+                "userFlows": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["name", "trigger", "steps", "errorsAndEdgeCases"],
+                        "properties": {
+                            "name": {"type": "string"},
+                            "trigger": {"type": "string"},
+                            "steps": {"type": "array", "items": {"type": "string"}},
+                            "errorsAndEdgeCases": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                            },
+                        },
+                    },
+                },
+                "screens": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": [
+                            "name",
+                            "purpose",
+                            "content",
+                            "actions",
+                            "emptyState",
+                            "errorState",
+                        ],
+                        "properties": {
+                            "name": {"type": "string"},
+                            "purpose": {"type": "string"},
+                            "content": {"type": "array", "items": {"type": "string"}},
+                            "actions": {"type": "array", "items": {"type": "string"}},
+                            "emptyState": {"type": "string"},
+                            "errorState": {"type": "string"},
+                        },
+                    },
+                },
+                "businessRules": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": [
+                            "rule",
+                            "validation",
+                            "requirementKey",
+                            "clientQuote",
+                        ],
+                        "properties": {
+                            "rule": {"type": "string"},
+                            "validation": {"type": "string"},
+                            "requirementKey": {"type": "string"},
+                            "clientQuote": {"type": "string"},
+                        },
+                    },
+                },
+            },
+        },
+    }
+
+
+def build_dev_pack_batch2_json_schema() -> dict:
+    return {
+        "name": "developer_pack_batch2",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [
+                "dataModel",
+                "apiEndpoints",
+                "techStack",
+                "nonFunctional",
+                "designGuide",
+            ],
+            "properties": {
+                "dataModel": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["entity", "purpose", "fields", "relationships"],
+                        "properties": {
+                            "entity": {"type": "string"},
+                            "purpose": {"type": "string"},
+                            "fields": {"type": "array", "items": {"type": "string"}},
+                            "relationships": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                            },
+                        },
+                    },
+                },
+                "apiEndpoints": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": [
+                            "method",
+                            "path",
+                            "purpose",
+                            "auth",
+                            "requestSummary",
+                            "responseSummary",
+                        ],
+                        "properties": {
+                            "method": {"type": "string"},
+                            "path": {"type": "string"},
+                            "purpose": {"type": "string"},
+                            "auth": {"type": "string"},
+                            "requestSummary": {"type": "string"},
+                            "responseSummary": {"type": "string"},
+                        },
+                    },
+                },
+                "techStack": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["layer", "choice", "reason"],
+                        "properties": {
+                            "layer": {"type": "string"},
+                            "choice": {"type": "string"},
+                            "reason": {"type": "string"},
+                        },
+                    },
+                },
+                "nonFunctional": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": [
+                        "security",
+                        "privacy",
+                        "performance",
+                        "accessibility",
+                        "devices",
+                    ],
+                    "properties": {
+                        "security": {"type": "array", "items": {"type": "string"}},
+                        "privacy": {"type": "array", "items": {"type": "string"}},
+                        "performance": {"type": "array", "items": {"type": "string"}},
+                        "accessibility": {"type": "array", "items": {"type": "string"}},
+                        "devices": {"type": "array", "items": {"type": "string"}},
+                    },
+                },
+                "designGuide": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["mood", "fonts", "colors", "notes"],
+                    "properties": {
+                        "mood": {"type": "string"},
+                        "fonts": {"type": "array", "items": {"type": "string"}},
+                        "colors": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "required": ["role", "name", "hex"],
+                                "properties": {
+                                    "role": {"type": "string"},
+                                    "name": {"type": "string"},
+                                    "hex": {"type": "string"},
+                                },
+                            },
+                        },
+                        "notes": {"type": "array", "items": {"type": "string"}},
+                    },
+                },
+            },
+        },
+    }
+
+
+def build_dev_pack_batch3_json_schema() -> dict:
+    return {
+        "name": "developer_pack_batch3",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [
+                "buildPlan",
+                "testChecklist",
+                "risksAndOpen",
+                "traceability",
+            ],
+            "properties": {
+                "buildPlan": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": [
+                        "totalEffortWeeks",
+                        "deadlineNote",
+                        "feasibilityWarning",
+                        "phases",
+                    ],
+                    "properties": {
+                        "totalEffortWeeks": {"type": "string"},
+                        "deadlineNote": {"type": "string"},
+                        "feasibilityWarning": {"type": "string"},
+                        "phases": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "required": [
+                                    "phase",
+                                    "goal",
+                                    "effortDays",
+                                    "targetWindow",
+                                    "tasks",
+                                ],
+                                "properties": {
+                                    "phase": {"type": "string"},
+                                    "goal": {"type": "string"},
+                                    "effortDays": {"type": "string"},
+                                    "targetWindow": {"type": "string"},
+                                    "tasks": {
+                                        "type": "array",
+                                        "items": {"type": "string"},
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+                "testChecklist": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["area", "scenario", "expected"],
+                        "properties": {
+                            "area": {"type": "string"},
+                            "scenario": {"type": "string"},
+                            "expected": {"type": "string"},
+                        },
+                    },
+                },
+                "risksAndOpen": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": [
+                        "risks",
+                        "assumptions",
+                        "dependencies",
+                        "openQuestions",
+                    ],
+                    "properties": {
+                        "risks": {"type": "array", "items": {"type": "string"}},
+                        "assumptions": {"type": "array", "items": {"type": "string"}},
+                        "dependencies": {"type": "array", "items": {"type": "string"}},
+                        "openQuestions": {"type": "array", "items": {"type": "string"}},
+                    },
+                },
+                "traceability": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": [
+                            "requirementKey",
+                            "requirementLabel",
+                            "status",
+                            "clientQuote",
+                            "storyId",
+                            "testSummary",
+                        ],
+                        "properties": {
+                            "requirementKey": {"type": "string"},
+                            "requirementLabel": {"type": "string"},
+                            "status": {"type": "string"},
+                            "clientQuote": {"type": "string"},
+                            "storyId": {"type": "string"},
+                            "testSummary": {"type": "string"},
                         },
                     },
                 },

@@ -8,6 +8,10 @@ import {
 } from '../models/Requirement.mjs';
 import { AppError } from '../utils/AppError.mjs';
 import { logError, logInfo } from '../utils/logger.mjs';
+import {
+  ensureDescriptiveValue,
+  quoteSupportsItem,
+} from '../utils/requirementGuard.mjs';
 import { callAiAnalyze } from './aiClientService.mjs';
 import {
   buildBriefSnapshot,
@@ -115,7 +119,8 @@ function briefSnapshotsMatch(a, b) {
     JSON.stringify(a.confirmedChecklist || []) ===
       JSON.stringify(b.confirmedChecklist || []) &&
     JSON.stringify(a.openQuestions || []) ===
-      JSON.stringify(b.openQuestions || [])
+      JSON.stringify(b.openQuestions || []) &&
+    JSON.stringify(a.structured || null) === JSON.stringify(b.structured || null)
   );
 }
 
@@ -124,6 +129,16 @@ function briefSnapshotsMatch(a, b) {
  * Developer messages are never accepted as evidence.
  */
 function recheckAiSources(aiItem, clientMessageMap) {
+  if (aiItem.status === 'suggested') {
+    return {
+      validSources: [],
+      status: 'suggested',
+      needsReview: false,
+      rejectedAny: false,
+      cleanValue: ensureDescriptiveValue(aiItem.value, aiItem.label, 'suggested'),
+    };
+  }
+
   const validSources = [];
   let rejectedAny = false;
 
@@ -143,6 +158,9 @@ function recheckAiSources(aiItem, clientMessageMap) {
 
   let status = aiItem.status;
   let needsReview = Boolean(aiItem.needsReview);
+  const group = aiItem.group || LEGACY_SLOT_TO_GROUP[aiItem.slot] || 'features';
+  const itemKey = aiItem.itemKey || aiItem.id || aiItem.slot || '';
+  const hasAnsweredQuestion = Boolean(aiItem.answeredQuestion?.questionText);
 
   if (rejectedAny) {
     needsReview = true;
@@ -155,13 +173,50 @@ function recheckAiSources(aiItem, clientMessageMap) {
     if (status === 'confirmed') {
       status = 'unclear';
     }
+  } else if (status === 'confirmed' && validSources.length > 0) {
+    const supported = quoteSupportsItem({
+      group,
+      itemKey,
+      label: aiItem.label,
+      value: aiItem.value,
+      quote: validSources[0].quote,
+      hasAnsweredQuestion,
+    });
+    if (!supported) {
+      validSources.length = 0;
+      needsReview = true;
+      status = 'suggested';
+    }
+  } else if (status === 'unclear' && validSources.length > 0) {
+    const supported = quoteSupportsItem({
+      group,
+      itemKey,
+      label: aiItem.label,
+      value: aiItem.value,
+      quote: validSources[0].quote,
+      hasAnsweredQuestion,
+    });
+    if (!supported) {
+      validSources.length = 0;
+      needsReview = true;
+    }
   }
 
+  const deduped = dedupSources(validSources);
+  const cleanValue = ensureDescriptiveValue(
+    aiItem.value,
+    aiItem.label,
+    status,
+    deduped[0]?.quote || '',
+    aiItem.answeredQuestion?.questionText || ''
+  );
+
   return {
-    validSources: dedupSources(validSources),
+    validSources: deduped,
     status,
     needsReview,
     rejectedAny,
+    cleanValue,
   };
 }
 
@@ -409,9 +464,9 @@ export async function runProjectAnalysis(ownerId, projectId, options = {}) {
             importance: aiItem.importance || 'should',
             answerType: aiItem.answerType || 'text',
             order: typeof aiItem.order === 'number' ? aiItem.order : idx,
-            value: checked.status === 'missing' ? '' : aiItem.value,
+            value: checked.status === 'missing' ? '' : checked.cleanValue,
             status: hasConflict ? 'unclear' : checked.status,
-            sources: checked.status === 'missing' ? [] : checked.validSources,
+            sources: checked.status === 'missing' || checked.status === 'suggested' ? [] : checked.validSources,
             answeredQuestion: aiItem.answeredQuestion || null,
             options: aiItem.options || [],
             palettes: aiItem.palettes || [],
@@ -508,9 +563,9 @@ export async function runProjectAnalysis(ownerId, projectId, options = {}) {
               importance: aiItem.importance || existing.importance || 'should',
               answerType: aiItem.answerType || existing.answerType || 'text',
               order: typeof aiItem.order === 'number' ? aiItem.order : idx,
-              value: checked.status === 'missing' ? '' : aiItem.value,
+              value: checked.status === 'missing' ? '' : checked.cleanValue,
               status: hasConflict ? 'unclear' : checked.status,
-              sources: checked.status === 'missing' ? [] : checked.validSources,
+              sources: checked.status === 'missing' || checked.status === 'suggested' ? [] : checked.validSources,
               answeredQuestion:
                 aiItem.answeredQuestion || existing.answeredQuestion || null,
               options: aiItem.options?.length ? aiItem.options : existing.options || [],
@@ -588,9 +643,9 @@ export async function runProjectAnalysis(ownerId, projectId, options = {}) {
               slot: 'features',
               group: 'features',
               label: aiItem.label || 'Features',
-              value: checked.status === 'missing' ? '' : aiItem.value,
+              value: checked.status === 'missing' ? '' : checked.cleanValue,
               status: hasConflict ? 'unclear' : checked.status,
-              sources: checked.status === 'missing' ? [] : checked.validSources,
+              sources: checked.status === 'missing' || checked.status === 'suggested' ? [] : checked.validSources,
               needsReview: checked.needsReview || hasConflict,
               conflict: hasConflict,
               conflictValues: hasConflict ? conflictValues : [],
@@ -606,9 +661,9 @@ export async function runProjectAnalysis(ownerId, projectId, options = {}) {
                 {
                   $set: {
                     label: aiItem.label || existing.label,
-                    value: checked.status === 'missing' ? '' : aiItem.value,
+                    value: checked.status === 'missing' ? '' : checked.cleanValue,
                     status: hasConflict ? 'unclear' : checked.status,
-                    sources: checked.status === 'missing' ? [] : checked.validSources,
+                    sources: checked.status === 'missing' || checked.status === 'suggested' ? [] : checked.validSources,
                     needsReview: checked.needsReview || hasConflict,
                     conflict: hasConflict,
                     conflictValues: hasConflict ? conflictValues : [],
@@ -694,9 +749,9 @@ export async function runProjectAnalysis(ownerId, projectId, options = {}) {
           {
             $set: {
               label: safeLabel,
-              value: checked.status === 'missing' ? '' : aiItem.value,
+              value: checked.status === 'missing' ? '' : checked.cleanValue,
               status: hasConflict ? 'unclear' : checked.status,
-              sources: checked.status === 'missing' ? [] : checked.validSources,
+              sources: checked.status === 'missing' || checked.status === 'suggested' ? [] : checked.validSources,
               needsReview: checked.needsReview || hasConflict,
               conflict: hasConflict,
               conflictValues: hasConflict ? conflictValues : [],
@@ -731,16 +786,22 @@ export async function runProjectAnalysis(ownerId, projectId, options = {}) {
     );
 
     const hasOpenImportantOrConflict = updatedReqs.some((r) => {
-      if (r.deferred || r.status === 'not_relevant') return false;
+      if (r.deferred || r.status === 'not_relevant' || r.status === 'suggested') return false;
       if (r.conflict || r.needsReview || r.status === 'unclear') return true;
       if (isDynamicResponse) {
         return (
           ['must', 'should'].includes(r.importance) &&
-          !['confirmed', 'delegated', 'not_relevant'].includes(r.status)
+          !['confirmed', 'delegated', 'not_relevant', 'suggested'].includes(r.status)
         );
       }
       return MAJOR_SLOTS.has(r.slot) && r.status !== 'confirmed';
     });
+
+    const settledTargetIds = new Set(
+      updatedReqs
+        .filter((r) => ['confirmed', 'delegated', 'not_relevant', 'suggested'].includes(r.status) || r.deferred)
+        .map((r) => r.itemKey || r._id.toString())
+    );
 
     const effectiveAction = hasOpenImportantOrConflict ? 'ask' : aiResult.action;
     const nextStage = effectiveAction === 'draft' ? 'approve' : 'review';
@@ -753,7 +814,12 @@ export async function runProjectAnalysis(ownerId, projectId, options = {}) {
       prevQuestions.map((q) => [`${q.targetItemId || q.slot}::${normalizeComparable(q.text)}`, q])
     );
 
-    lockedProject.pendingQuestions = (aiResult.questions || []).map((q) => {
+    lockedProject.pendingQuestions = (aiResult.questions || [])
+      .filter((q) => {
+        const targetId = q.targetItemId || q.targetDetailKey || q.slot || '';
+        return !targetId || !settledTargetIds.has(targetId);
+      })
+      .map((q) => {
       const targetId = q.targetItemId || q.targetDetailKey || q.slot || '';
       const exactPrev =
         prevById.get(q.id) ||
@@ -786,11 +852,6 @@ export async function runProjectAnalysis(ownerId, projectId, options = {}) {
     });
 
     // Update askedQuestionHistory: mark settled targets answered + append newly generated questions with options
-    const settledTargetIds = new Set(
-      updatedReqs
-        .filter((r) => ['confirmed', 'delegated', 'not_relevant'].includes(r.status) || r.deferred)
-        .map((r) => r.itemKey || r._id.toString())
-    );
     const nextHistory = (lockedProject.askedQuestionHistory || []).map((hq) => {
       const plain = typeof hq.toObject === 'function' ? hq.toObject() : { ...hq };
       if (plain.targetItemId && settledTargetIds.has(plain.targetItemId)) {

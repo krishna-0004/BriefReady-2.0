@@ -28,19 +28,29 @@ Replaces the fixed 11-slot taxonomy with a bespoke per-project understanding and
 2. **Checklist Items (12 to 25 tailored items)** across **12 groups**:
    `goal_and_users`, `features`, `user_flow`, `pages_or_screens`, `design`, `content_and_data`, `integrations`, `technical_and_platform`, `budget`, `deadline`, `acceptance`, `support_and_maintenance`.
    - Domain-specific items are planned for each project type (e.g., restaurant website: menu, table booking, opening hours & location; mobile app: Android or iOS, sign in, offline use, notifications, store publishing; AI agent: tasks, knowledge data sources, allowed actions, human approval, wrong answers; e-commerce: products, payment, delivery, returns). Never include irrelevant items.
-   - Each item: `{ id, itemKey, group, label, whyItMatters, importance (must | should | optional), answerType (text | choice | multi-choice | date | money | number), value, status (missing | unclear | confirmed | delegated | not_relevant), sources: [{ messageId, quote }], answeredQuestion, options, palettes, needsReview, conflict, deferred }`.
-   - Short replies (`"yes"`, `"the second one"`, `"option B"`) resolve using the exact asked question and options. `"You decide"` sets `status: delegated` for developer confirmation. `"Not needed"` marks `status: not_relevant`.
+   - Each item: `{ id, itemKey, group, label, whyItMatters, importance (must | should | optional), answerType (text | choice | multi-choice | date | money | number), value, status (missing | unclear | confirmed | delegated | not_relevant | suggested), sources: [{ messageId, quote }], answeredQuestion, options, palettes, needsReview, conflict, deferred }`.
+   - Values are always plain descriptive phrases or sentences, never bare `"Yes"` or `"No"`. Unsupported ideas or recommendations are marked `suggested` (never `confirmed`) and never appear as agreed client scope.
+   - Distinct rules, exclusions, acceptance criteria, and support expectations inside a client reply become separate requirement items with their own verified quotes.
+   - Short replies (`"yes"`, `"the second one"`, `"option B"`) resolve using the exact asked question and options into descriptive sentences. `"You decide"` sets `status: delegated` for developer confirmation. `"Not needed"` marks `status: not_relevant` (and appears under Not Included / exclusions).
 
 ## 4. Agent (LangGraph, one graph)
 
 understand_plan -> fill -> quote_guard -> conflict_finder -> choose_and_write -> route -> end
 
 - **Understand & Plan**: identifies project type, industry, goal, users, and plans 12–25 tailored checklist items once per project (re-run only on major scope change).
-- **Fill**: sends open and answered checklist items, the exact last asked questions with their options, and new client replies; fills multiple items per reply and flags real conflicts or scope shifts.
-- **QuoteGuard+ (code)**: every `confirmed`, `unclear`, `delegated`, or `not_relevant` item needs a verified quote from a stored client message (including contextual short answers paired with `answeredQuestion`). Never trusts developer messages as client quotes.
+- **Fill**: sends open and answered checklist items, the exact last asked questions with their options, and new client replies; fills multiple items per reply, creates separate requirement items for rules/exclusions inside replies, and flags real conflicts or scope shifts.
+- **QuoteGuard+ (code)**: every `confirmed`, `unclear`, `delegated`, or `not_relevant` item needs a verified quote from a stored client message AND topical support for that specific item (or verified `answeredQuestion` context). Generic intro or unrelated aesthetic phrases never confirm pages, mobile design, budget, or dates; unsupported items are downgraded to `suggested` without misattributed quotes. Never trusts developer messages as client quotes.
 - **Conflict Finder (code)**: normalises dates, money, and counts; flags conflicts only on genuinely differing values; preserves developer edits cleanly.
 - **Choose & Write**: code picks highest-priority open items (`goal_and_users -> features -> user_flow -> technical_and_platform & integrations -> deadline -> budget -> content_and_data -> design -> acceptance -> pages_or_screens & support_and_maintenance`), blocking colour questions until project type and style are understood. Questions use simple everyday English, no jargon (`"sign in"` not `"authentication"`), strictly `<25` words, one topic, 2–4 project-fit options + `"Something else"` (or open/non-pushy ranges for budget and dates), simple style options, and 3 tailored colour palettes with plain colour names and hex codes (UI renders swatches; emails show colour names only). Never repeats answered questions or uses a `"final decision"` template; conflicts ask between the two actual values. Manual mode returns up to 3 questions; Auto Clarify returns 1.
-- **Route**: if open `must`/`should` gaps or conflicts remain, action `ask`; otherwise `draft`. Unresolved fields in brief read `"To be confirmed"`.
+- **Route**: if open `must`/`should` gaps or conflicts remain, action `ask`; otherwise `draft`. Unresolved fields in brief read `"To be confirmed"`. Answered questions and settled items are never listed as open points.
+
+### Brief, Client Brief (Part A) & Developer Pack (Part B)
+
+- **Cover & Label Guide**: plain-words project title, project, client, version, date, approval status, summary strip (budget, go-live date, key exclusions, support), out-of-date warning when viewing a superseded or stale version, and label guide (`"Client confirmed"`, `"Suggested"`, `"To be confirmed"`).
+- **Part A — Client Brief (2–4 pages, deterministic, zero AI dependency)**: built strictly from saved project/requirement/message/approval data so it works even if AI is unavailable. Covers summary and problem, goals, users, included scope with verified client quotes (never `Suggested` items), not included / exclusions, pages or screens, design with colour swatches, budget and timeline (plus clear feasibility warning if budget or time looks too small), how work is accepted & support, open points with why each matters (unanswered only), and explicit versioned approval box.
+- **Part B — Developer Pack (team only, on-demand)**: generated ONLY on `"Generate Developer Pack"` via 3 small strict-JSON + Pydantic calls within Groq limits (`product_and_flows`, `architecture_and_design`, `delivery_and_traceability`), cached per brief version, saving completed batches immediately so finished sections are preserved and retryable if any batch fails. Covers up to 14 tailored sections (including only sections relevant to the project type): 1 user stories with Given/When/Then tests, 2 must/should/optional priorities, 3 user flows with errors & edge cases, 4 screen list with content/actions/empty/error states, 5 business rules & validations, 6 data model, 7 API endpoints, 8 suggested tech stack with short reasons, 9 security/privacy/performance/accessibility/devices, 10 design guide with hex codes & fonts, 11 build plan up to deadline, 12 test checklist, 13 risks/assumptions/dependencies/open questions, and 14 traceability (`requirement -> client quote -> story -> test`). Never invents budgets, dates, names, features, or quotes.
+- **PDF Design & Typography (PDFKit)**: A4 layout matching BriefReady's editorial brief style (dark cover block, summary table, blue section headings, dark repeating table headers, light alternate rows, coloured status words, callout boxes, colour swatches, flow diagrams, footers with project/version/page count, zero blank or footer-only pages, headings never orphaned). Embeds `Noto Sans` and `Noto Sans Devanagari` so rupee (`₹`) and Hindi/Marathi Devanagari text render cleanly across all pages.
+- **Delivery**: UI provides preview, `"Download Client Brief"`, `"Generate Developer Pack"` / `"Download Developer Pack"`, and controls to edit, confirm, or remove suggestions before download. Telegram and Gmail connectors ALWAYS send only the Client Brief (Part A).
 
 ### Groq usage
 - Model loaded from `GROQ_MODEL` env var (default `openai/gpt-oss-20b`), JSON Schema output with `strict: true` (all fields required, `additionalProperties: false`), validated again by Pydantic.
@@ -65,7 +75,9 @@ Projects (owner only): GET/POST /api/projects; GET/DELETE /api/projects/:id.
 - PATCH /api/projects/:id/requirements/:reqId
 - PATCH /api/projects/:id/questions (edit, approve, send)
 - GET and PATCH /api/projects/:id/brief; GET /api/projects/:id/brief/versions
-- GET /api/projects/:id/brief/pdf?version=n
+- GET /api/projects/:id/brief/pdf?version=n&part=client|full (default `client`; connectors send `client` only)
+- GET /api/projects/:id/brief/developer-pack?version=n
+- POST /api/projects/:id/brief/developer-pack/generate (runs/retries cached per-version Part B batches via FastAPI `POST /developer-pack`)
 - POST /api/projects/:id/approve
 
 Express calls FastAPI with a shared secret header. The browser never calls FastAPI.

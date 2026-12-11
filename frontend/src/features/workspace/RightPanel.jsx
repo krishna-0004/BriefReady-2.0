@@ -74,6 +74,8 @@ export function RightPanel({
   activeTab,
   onTabChange,
   project,
+  requirements = [],
+  savingReqId = null,
   questions,
   brief,
   approval,
@@ -82,12 +84,16 @@ export function RightPanel({
   savingBrief,
   downloadingPdf,
   approving,
+  devPackProgress = { active: false, step: 0, total: 3, label: '' },
   questionsDirty,
   briefDirty,
   onSaveQuestions,
   onActionQuestions,
   onSaveBrief,
   onDownloadPdf,
+  onGenerateDeveloperPack,
+  onUpdateRequirement,
+  onRemoveRequirement,
   onSubmitApproval,
   onQuestionsDirtyChange,
   onBriefDirtyChange,
@@ -290,14 +296,20 @@ export function RightPanel({
         ) : activeTab === 'brief' ? (
           <BriefTab
             project={project}
+            requirements={requirements}
+            savingReqId={savingReqId}
             brief={brief}
             approval={approval}
             versions={versions}
             saving={savingBrief}
             downloadingPdf={downloadingPdf}
             approving={approving}
+            devPackProgress={devPackProgress}
             onSaveBrief={onSaveBrief}
             onDownloadPdf={onDownloadPdf}
+            onGenerateDeveloperPack={onGenerateDeveloperPack}
+            onUpdateRequirement={onUpdateRequirement}
+            onRemoveRequirement={onRemoveRequirement}
             onSubmitApproval={onSubmitApproval}
             onDirtyChange={onBriefDirtyChange}
           />

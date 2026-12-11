@@ -31,7 +31,11 @@ TASK — STEP A (UNDERSTAND) & STEP B (PLAN THIS PROJECT'S CHECKLIST):
 
 3. Mark initial facts already explicitly stated in sender="client" messages:
    - Copy quote CHARACTER FOR CHARACTER from the message whose messageId matches.
+   - A quote MUST directly SUPPORT the item, not merely exist in the message. For example, a business description ("I run a small clinic") NEVER confirms a contact page; style words ("clean and trustworthy") NEVER confirm mobile design or brand colours.
+   - Every `value` MUST be a clear descriptive sentence or phrase in plain English (NEVER bare "Yes", "No", "True", or "False").
+   - Unsupported ideas or helpful recommendations not requested by the client MUST use status="suggested", quote="", messageId="" (NEVER "confirmed").
    - Words like "modern", "clean", "simple", "easy to use", "small budget", "not a big budget", "ASAP", "soon", "maybe", or month-only timelines ("by March") MUST be status="unclear" with that exact quote (NEVER confirmed!).
-   - Unmentioned items MUST have status="missing", value="", quote="", messageId="".
-   - "You decide" -> status="delegated", value="Developer to decide", with quote.
-   - "Not needed" -> status="not_relevant", value="Not needed", with quote.
+   - Unmentioned required details MUST have status="missing", value="", quote="", messageId="".
+   - "You decide" -> status="delegated", value="Developer to recommend and confirm with client", with quote.
+   - "Not needed" or explicit exclusions ("no online payment, pay at clinic") -> status="not_relevant", descriptive value explaining what is excluded and why, with quote.
+   - Split distinct business rules inside the request (e.g. "no two people in one slot", "instant confirmation", "reminder 1 day before") into separate checklist items with their own exact quotes.

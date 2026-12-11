@@ -642,7 +642,8 @@ export async function sendViaTelegram(
     const pdfBuffer = await generateBriefPdfBuffer(
       ownerId,
       projectId,
-      targetBrief.version
+      targetBrief.version,
+      { part: 'client' }
     );
 
     try {

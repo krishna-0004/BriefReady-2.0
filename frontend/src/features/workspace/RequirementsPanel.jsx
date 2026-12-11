@@ -25,6 +25,7 @@ const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'must', label: 'Must-have' },
   { id: 'confirmed', label: 'Confirmed' },
+  { id: 'suggested', label: 'Suggested' },
   { id: 'unclear', label: 'Unclear' },
   { id: 'delegated', label: 'You decide' },
   { id: 'missing', label: 'Missing' },
@@ -93,6 +94,9 @@ export function RequirementsPanel({
       confirmed: requirements.filter(
         (r) => !r.deferred && r.status === 'confirmed' && !r.conflict
       ).length,
+      suggested: requirements.filter(
+        (r) => !r.deferred && r.status === 'suggested'
+      ).length,
       unclear: requirements.filter(
         (r) => !r.deferred && (r.status === 'unclear' || r.conflict)
       ).length,
@@ -112,6 +116,8 @@ export function RequirementsPanel({
         return !r.deferred && r.status !== 'not_relevant' && r.importance === 'must';
       if (filter === 'confirmed')
         return !r.deferred && r.status === 'confirmed' && !r.conflict;
+      if (filter === 'suggested')
+        return !r.deferred && r.status === 'suggested';
       if (filter === 'unclear')
         return !r.deferred && (r.status === 'unclear' || r.conflict);
       if (filter === 'delegated')

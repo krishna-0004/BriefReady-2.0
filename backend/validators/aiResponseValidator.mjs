@@ -134,3 +134,19 @@ export const aiAnalyzeResponseSchema = z.object({
     durationMs: z.number().nonnegative(),
   }),
 });
+
+export const aiDeveloperPackResponseSchema = z.object({
+  batch: z.enum([
+    'product_and_flows',
+    'architecture_and_design',
+    'delivery_and_traceability',
+  ]),
+  productAndFlows: z.record(z.any()).nullable().optional(),
+  architectureAndDesign: z.record(z.any()).nullable().optional(),
+  deliveryAndTraceability: z.record(z.any()).nullable().optional(),
+  meta: z.object({
+    mode: z.enum(['mock', 'live']),
+    cached: z.boolean(),
+    durationMs: z.number().nonnegative(),
+  }),
+});

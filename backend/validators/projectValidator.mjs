@@ -177,3 +177,15 @@ export const approveBriefSchema = z.object({
   status: z.enum(['approved', 'changes_requested']).default('approved'),
   approvedAt: z.string().datetime().optional(),
 });
+
+export const generateDeveloperPackSchema = z.object({
+  version: z.coerce.number().int().min(1).optional(),
+  batch: z
+    .enum([
+      'product_and_flows',
+      'architecture_and_design',
+      'delivery_and_traceability',
+    ])
+    .optional(),
+  force: z.boolean().optional().default(false),
+});

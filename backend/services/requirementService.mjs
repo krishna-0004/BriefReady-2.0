@@ -9,6 +9,7 @@ import {
   Requirement,
 } from '../models/Requirement.mjs';
 import { AppError } from '../utils/AppError.mjs';
+import { ensureDescriptiveValue } from '../utils/requirementGuard.mjs';
 import { buildBriefSnapshot, createBriefVersion } from './briefService.mjs';
 import { SLOT_METADATA } from './fallbackService.mjs';
 
@@ -316,6 +317,9 @@ export async function addRequirement(ownerId, projectId, body) {
   const itemKey = `custom_${slug || 'item'}_${crypto.randomBytes(2).toString('hex')}`;
   const slot = GROUP_TO_LEGACY_SLOT[body.group] || 'features';
 
+  const initialStatus = body.status || (body.value?.trim() ? 'confirmed' : 'missing');
+  const cleanValue = ensureDescriptiveValue(body.value || '', body.label.trim(), initialStatus);
+
   const created = await Requirement.create({
     project: projectId,
     itemKey,
@@ -326,8 +330,8 @@ export async function addRequirement(ownerId, projectId, body) {
     importance: body.importance || 'should',
     answerType: body.answerType || 'text',
     order: existingCount,
-    value: body.value || '',
-    status: body.status || (body.value?.trim() ? 'confirmed' : 'missing'),
+    value: cleanValue,
+    status: initialStatus,
     sources: [],
     needsReview: false,
     conflict: false,
@@ -391,6 +395,15 @@ export async function removeRequirement(ownerId, projectId, reqId) {
 
   if (!deleted) {
     throw new AppError(404, 'REQUIREMENT_NOT_FOUND', 'Requirement not found');
+  }
+
+  if (deleted) {
+    const delKey = deleted.itemKey || deleted._id.toString();
+    const delSlot = deleted.slot;
+    project.pendingQuestions = (project.pendingQuestions || []).filter(
+      (q) => q.targetItemId !== delKey && (delSlot === 'features' || q.slot !== delSlot)
+    );
+    await project.save();
   }
 
   const allReqs = await ensureProjectRequirements(projectId);
@@ -495,6 +508,9 @@ export async function updateRequirement(ownerId, projectId, reqId, updates) {
   }
 
   reqDoc.editedByDeveloper = true;
+  if (reqDoc.value && reqDoc.status !== 'missing') {
+    reqDoc.value = ensureDescriptiveValue(reqDoc.value, reqDoc.label, reqDoc.status);
+  }
   if (
     updates.status !== undefined ||
     updates.value !== undefined ||
@@ -523,6 +539,27 @@ export async function updateRequirement(ownerId, projectId, reqId, updates) {
   });
 
   await reqDoc.save();
+
+  // Remove any pending questions whose requirement is now settled so answered questions never stay open
+  const isSettled =
+    reqDoc.deferred ||
+    (['confirmed', 'delegated', 'not_relevant', 'suggested'].includes(reqDoc.status) && !reqDoc.conflict);
+  if (isSettled) {
+    const targetKey = reqDoc.itemKey || reqDoc._id.toString();
+    project.pendingQuestions = (project.pendingQuestions || []).filter(
+      (q) =>
+        q.targetItemId !== targetKey &&
+        q.targetDetailKey !== targetKey &&
+        (reqDoc.slot === 'features' || q.slot !== reqDoc.slot)
+    );
+    project.askedQuestionHistory = (project.askedQuestionHistory || []).map((hq) => {
+      const plain = typeof hq.toObject === 'function' ? hq.toObject() : { ...hq };
+      if (plain.targetItemId === targetKey) {
+        return { ...plain, answered: true };
+      }
+      return plain;
+    });
+  }
 
   const allReqs = await ensureProjectRequirements(projectId);
   const snapshot = buildBriefSnapshot(

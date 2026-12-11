@@ -1040,11 +1040,12 @@ export async function sendViaGmail(
         };
       }
 
-      // Send Brief PDF inside the bound Gmail thread
+      // Send Client Brief PDF only (never internal Developer Pack) inside the bound Gmail thread
       const pdfBuffer = await generateBriefPdfBuffer(
         ownerId,
         projectId,
-        targetBrief.version
+        targetBrief.version,
+        { part: 'client' }
       );
 
       const bodyText = [

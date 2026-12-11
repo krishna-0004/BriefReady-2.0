@@ -5,11 +5,18 @@ from fastapi.responses import JSONResponse
 from app.config import Settings, get_settings
 from app.errors import AIServiceError
 from app.graph.build import build_analyze_graph
-from app.schemas import AnalyzeMeta, AnalyzeRequest, AnalyzeResponse
+from app.schemas import (
+    AnalyzeMeta,
+    AnalyzeRequest,
+    AnalyzeResponse,
+    DeveloperPackRequest,
+    DeveloperPackResponse,
+)
 from app.services.cache import ResponseCache
+from app.services.developer_pack import generate_developer_pack_batch
 from app.services.input_window import prepare_prompt_messages
 
-PROMPT_VERSION = "v4"
+PROMPT_VERSION = "v5"
 
 
 def create_app(
@@ -155,6 +162,58 @@ def create_app(
             ),
         )
 
+        response_cache.set(cache_key, response.model_dump(mode="json"))
+        return response
+
+    @application.post("/developer-pack", response_model=DeveloperPackResponse)
+    def developer_pack(
+        payload: DeveloperPackRequest,
+        x_ai_secret: str | None = Header(default=None, alias="X-AI-Secret"),
+    ) -> DeveloperPackResponse:
+        if not x_ai_secret or x_ai_secret != cfg.ai_shared_secret:
+            raise AIServiceError(
+                401,
+                "UNAUTHORIZED",
+                "Missing or invalid shared secret.",
+            )
+
+        started = time.perf_counter()
+        llm_mode = "live" if cfg.llm_mode == "live" else "mock"
+
+        cache_key = response_cache.build_key(
+            {
+                "endpoint": "developer_pack",
+                "payload": payload.model_dump(mode="json"),
+                "llmMode": llm_mode,
+                "groqModel": cfg.groq_model,
+                "promptVersion": PROMPT_VERSION,
+            }
+        )
+
+        cached_data = response_cache.get(cache_key)
+        if cached_data is not None:
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            cached_resp = DeveloperPackResponse.model_validate(cached_data)
+            cached_resp.meta = AnalyzeMeta(
+                mode=llm_mode,
+                cached=True,
+                durationMs=elapsed_ms,
+            )
+            return cached_resp
+
+        result = generate_developer_pack_batch(payload, cfg)
+        elapsed_ms = int((time.perf_counter() - started) * 1000)
+        response = DeveloperPackResponse(
+            batch=payload.batch,
+            productAndFlows=result.get("productAndFlows"),
+            architectureAndDesign=result.get("architectureAndDesign"),
+            deliveryAndTraceability=result.get("deliveryAndTraceability"),
+            meta=AnalyzeMeta(
+                mode=llm_mode,
+                cached=False,
+                durationMs=elapsed_ms,
+            ),
+        )
         response_cache.set(cache_key, response.model_dump(mode="json"))
         return response
 

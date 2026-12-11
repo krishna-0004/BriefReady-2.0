@@ -32,6 +32,7 @@ export const STAGE_META = Object.fromEntries(
 
 export const STATUS_META = {
   confirmed: { label: 'Confirmed', icon: CheckCircle2, tone: 'confirmed' },
+  suggested: { label: 'Suggested', icon: Sparkles, tone: 'accent' },
   unclear: { label: 'Unclear', icon: HelpCircle, tone: 'unclear' },
   missing: { label: 'Missing', icon: MinusCircle, tone: 'missing' },
   delegated: { label: 'You decide', icon: UserCheck, tone: 'accent' },

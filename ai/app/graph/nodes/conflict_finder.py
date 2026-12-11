@@ -28,7 +28,7 @@ def _dedup_sources(sources: list[SourceQuote]) -> list[SourceQuote]:
 
 
 def _is_concrete_value(item: RequirementItem) -> bool:
-    if not item.value.strip() or item.status in ("missing", "unclear", "not_relevant"):
+    if not item.value.strip() or item.status in ("missing", "unclear", "not_relevant", "suggested"):
         return False
     if item.status == "confirmed":
         return True
@@ -90,6 +90,16 @@ def conflict_finder_node(state: AnalyzeGraphState) -> dict:
             if new_status == "missing" and not new_val:
                 continue
 
+            # Unsupported recommendation -> keep as suggested without misattributed quotes
+            if new_status == "suggested":
+                if status in ("missing", "suggested") and not edited_by_dev:
+                    if new_val:
+                        value = new_val
+                    status = "suggested"
+                    sources = []
+                    needs_review = new_needs_review
+                continue
+
             # Explicit skip or delegation
             if new_status in ("not_relevant", "delegated"):
                 if edited_by_dev and status == "confirmed":
@@ -128,11 +138,11 @@ def conflict_finder_node(state: AnalyzeGraphState) -> dict:
                 needs_review = True
                 continue
 
-            # Case 1: Empty / missing / unclear item (not developer-edited, no prior concrete decision)
+            # Case 1: Empty / missing / unclear / suggested item (not developer-edited, no prior concrete decision)
             prior_concrete = _is_concrete_value(
                 cur.model_copy(update={"value": value, "status": status})
             )
-            if status in ("missing", "unclear") and not prior_concrete and not edited_by_dev and not is_corr:
+            if status in ("missing", "unclear", "suggested") and not prior_concrete and not edited_by_dev and not is_corr:
                 if new_val:
                     value = new_val
                 status = new_status
@@ -214,6 +224,18 @@ def conflict_finder_node(state: AnalyzeGraphState) -> dict:
                 }
             )
         )
+
+    existing_keys = {r.itemKey or r.id for r in merged_items}
+    existing_labels = {normalize_text(r.label) for r in merged_items if r.label}
+    for new_item in state.get("guarded_new_items", []) or []:
+        nk = new_item.itemKey or new_item.id
+        if nk in existing_keys:
+            continue
+        if normalize_text(new_item.label) in existing_labels:
+            continue
+        existing_keys.add(nk)
+        existing_labels.add(normalize_text(new_item.label))
+        merged_items.append(new_item)
 
     return {
         "requirements": merged_items,

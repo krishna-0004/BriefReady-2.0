@@ -27,6 +27,7 @@ import {
   createMessageSchema,
   createProjectSchema,
   createRequirementSchema,
+  generateDeveloperPackSchema,
   updateBriefSchema,
   updateProjectSchema,
   updateQuestionsSchema,
@@ -77,10 +78,16 @@ export function createProjectRouter() {
     questionController.update
   );
 
-  // Brief, versions, PDF & approval
+  // Brief, versions, Developer Pack, PDF & approval
   router.get('/:id/brief', briefController.getBrief);
   router.patch('/:id/brief', validateBody(updateBriefSchema), briefController.patchBrief);
   router.get('/:id/brief/versions', briefController.listVersions);
+  router.get('/:id/brief/developer-pack', briefController.getDevPack);
+  router.post(
+    '/:id/brief/developer-pack/generate',
+    validateBody(generateDeveloperPackSchema),
+    briefController.generateDevPack
+  );
   router.get('/:id/brief/pdf', briefController.downloadPdf);
   router.post('/:id/approve', validateBody(approveBriefSchema), briefController.approve);
 

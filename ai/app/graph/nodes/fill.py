@@ -34,12 +34,17 @@ def make_fill_node(settings: Settings, extractor=None):
                 u.model_dump() if hasattr(u, "model_dump") else dict(u)
                 for u in (getattr(result, "updates", None) or getattr(result, "items", None) or [])
             ]
+            raw_new_items = [
+                n.model_dump() if hasattr(n, "model_dump") else dict(n)
+                for n in (getattr(result, "newItems", None) or [])
+            ]
             cand_questions = [
                 q.model_dump() if hasattr(q, "model_dump") else dict(q)
                 for q in (getattr(result, "candidateQuestions", None) or [])
             ]
             return {
                 "raw_updates": raw_updates,
+                "raw_new_items": raw_new_items,
                 "candidate_questions": cand_questions,
                 "signals": getattr(result, "signals", None) or ConversationSignals(),
             }
@@ -80,12 +85,13 @@ def make_fill_node(settings: Settings, extractor=None):
                 priority_targets = [item.itemKey or item.id for _, item in ranked_open[:6]]
 
             raw_updates = [u.model_dump() for u in result.updates]
-            # Turn 1 already filled initial facts inside understand_plan -> keep extra Turn-1 updates if any
+            raw_new_items = [n.model_dump() for n in getattr(result, "newItems", []) or []]
             return {
                 "planned_checklist": checklist,
                 "understanding": understanding,
                 "scope_changed": result.scopeChanged,
-                "raw_updates": raw_updates if has_existing_plan else raw_updates,
+                "raw_updates": raw_updates,
+                "raw_new_items": raw_new_items,
                 "candidate_questions": [q.model_dump() for q in result.candidateQuestions],
                 "signals": result.signals or detect_signals(all_msgs),
             }
@@ -102,6 +108,7 @@ def make_fill_node(settings: Settings, extractor=None):
         return {
             "scope_changed": mock_out.scopeChanged,
             "raw_updates": [u.model_dump() for u in mock_out.updates],
+            "raw_new_items": [n.model_dump() for n in getattr(mock_out, "newItems", []) or []],
             "candidate_questions": [q.model_dump() for q in mock_out.candidateQuestions],
             "signals": mock_out.signals,
         }

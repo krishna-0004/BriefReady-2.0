@@ -20,3 +20,8 @@ def get_extract_system_prompt() -> str:
     if path.exists():
         return path.read_text(encoding="utf-8").strip()
     return get_fill_write_system_prompt()
+
+
+@lru_cache
+def get_developer_pack_system_prompt() -> str:
+    return (_PROMPTS_DIR / "developer_pack_system.txt").read_text(encoding="utf-8").strip()

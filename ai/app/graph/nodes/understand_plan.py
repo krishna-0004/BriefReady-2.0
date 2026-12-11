@@ -1,5 +1,10 @@
 from app.config import Settings
-from app.graph.normalizers import find_exact_quote_span, is_vague_value
+from app.graph.normalizers import (
+    ensure_descriptive_value,
+    find_exact_quote_span,
+    is_vague_value,
+    quote_supports_item,
+)
 from app.graph.state import AnalyzeGraphState
 from app.schemas import (
     GROUP_TO_LEGACY_SLOT,
@@ -16,6 +21,8 @@ from app.services.mock_extractor import understand_and_plan_mock
 def _build_needed_details(checklist: list[RequirementItem]) -> list[NeededDetailItem]:
     details: list[NeededDetailItem] = []
     for item in checklist[:10]:
+        if item.status == "suggested":
+            continue
         st = (
             "confirmed"
             if item.status in ("confirmed", "delegated")
@@ -50,7 +57,11 @@ def _convert_plan_to_checklist(
         sources: list[SourceQuote] = []
         needs_review = False
 
-        if status in ("confirmed", "unclear", "delegated", "not_relevant"):
+        if status == "suggested":
+            sources = []
+            needs_review = False
+            value = ensure_descriptive_value(value, raw.label, "suggested")
+        elif status in ("confirmed", "unclear", "delegated", "not_relevant"):
             target_text = client_texts.get(raw.messageId) if raw.messageId else None
             matched_span = (
                 find_exact_quote_span(raw.quote, target_text)
@@ -71,13 +82,33 @@ def _convert_plan_to_checklist(
             if len(sources) == 0:
                 needs_review = True
                 if status == "confirmed":
-                    status = "unclear"
+                    status = "suggested" if raw.group in ("features", "pages_or_screens", "technical_and_platform", "integrations") else "unclear"
+            elif not quote_supports_item(
+                group=raw.group,
+                item_key=item_id,
+                label=raw.label,
+                value=value,
+                quote=sources[0].quote,
+                has_answered_question=False,
+            ):
+                # Quote exists in client message but does NOT support this item!
+                sources = []
+                needs_review = True
+                if status in ("confirmed", "unclear"):
+                    status = "suggested"
 
             if status == "confirmed" and (
                 is_vague_value(value)
                 or (len(sources) == 1 and is_vague_value(sources[0].quote))
             ):
                 status = "unclear"
+
+            value = ensure_descriptive_value(
+                value,
+                raw.label,
+                status,
+                sources[0].quote if sources else "",
+            )
 
         if status == "missing":
             value = ""

@@ -1,5 +1,6 @@
 import re
 from app.graph.normalizers import (
+    ensure_descriptive_value,
     is_vague_value,
     normalize_date,
     normalize_money,
@@ -141,14 +142,41 @@ def understand_project_mock(messages: list[MessageInput]) -> PlannedUnderstandin
     joined = " ".join(client_texts).strip()
     low = joined.lower()
 
-    if any(w in low for w in ("restaurant", "bistro", "cafe", "bakery", "dining", "pizzeria", "menu")):
+    if any(w in low for w in ("food delivery", "deliver food", "order food", "food ordering", "meal delivery", "delivery rider", "delivery partner")) and any(
+        w in low for w in ("mobile", "app", "ios", "android", "phone")
+    ):
+        lang = "Hindi / English" if re.search(r"[\u0900-\u097F]", joined) else "English"
+        return PlannedUnderstandingLLM(
+            projectType="mobile_app",
+            projectTypeLabel="Food delivery mobile app",
+            industry="Food delivery",
+            goal="Let customers browse menus, place food orders, and track delivery status",
+            users="Customers, kitchen staff, and delivery riders",
+            clientLanguage=lang,
+            understoodSummary="You want a mobile app for food ordering and delivery.",
+        )
+
+    if any(w in low for w in ("clinic", "dental", "dentist", "doctor", "patient", "patients", "क्लिनिक", "दंत", "रुग्ण", "चिकित्सालय")):
+        lang = "Marathi / Hindi" if re.search(r"[\u0900-\u097F]", joined) else "English"
+        return PlannedUnderstandingLLM(
+            projectType="website" if "app" not in low else "web_app",
+            projectTypeLabel="Appointment booking website" if "app" not in low else "Clinic appointment web app",
+            industry="Healthcare & appointments",
+            goal="Let visitors view services and book appointments while staff manage schedules",
+            users="Patients and clinic staff",
+            clientLanguage=lang,
+            understoodSummary="You want an appointment booking system for your clinic.",
+        )
+
+    if any(w in low for w in ("restaurant", "bistro", "cafe", "bakery", "dining", "pizzeria", "menu", "रेस्तरां")):
+        lang = "Hindi / English" if re.search(r"[\u0900-\u097F]", joined) else "English"
         return PlannedUnderstandingLLM(
             projectType="website",
             projectTypeLabel="Restaurant website",
             industry="Restaurant & dining",
             goal="Show restaurant menu, details, and visitor actions online",
             users="Diners and restaurant staff",
-            clientLanguage="English",
+            clientLanguage=lang,
             understoodSummary="You want a website for your restaurant.",
         )
 
@@ -249,6 +277,73 @@ def _blueprint_for_understanding(
     ptype = understanding.projectType
     ind = understanding.industry.lower()
     low = client_text.lower()
+
+    if ptype == "mobile_app" and ("food delivery" in ind or "food" in ind):
+        rows = [
+            ("chk_goal", "goal_and_users", "Main app goal & users", "Clarifies who orders food and who manages deliveries.", "must", "text"),
+            ("chk_food_catalog", "features", "Restaurant & menu browsing", "Shows restaurants, dishes, prices, and availability.", "must", "choice"),
+            ("chk_cart_order", "features", "Cart & order placement", "Covers item customization, checkout, and order confirmation.", "must", "choice"),
+            ("chk_live_tracking", "features", "Live order tracking", "Shows preparation and delivery progress to customers.", "must", "choice"),
+            ("chk_member_signin", "features", "Customer sign in", "Clarifies how customers save addresses and view orders.", "must", "choice"),
+            ("chk_payments", "features", "Order payment methods", "Confirms online payments, wallets, or cash on delivery.", "must", "multi-choice"),
+            ("chk_notifications", "features", "Order status alerts", "Keeps customers updated when orders are accepted or out for delivery.", "should", "choice"),
+            ("chk_user_flow", "user_flow", "Order to delivery steps", "Maps customer, kitchen, and rider flow from browse to drop-off.", "must", "text"),
+            ("chk_platforms", "technical_and_platform", "Android or iOS phones", "Sets whether we launch on Android, iOS, or both.", "must", "choice"),
+            ("chk_offline", "technical_and_platform", "Weak signal handling", "Handles poor mobile signal safely during active orders.", "should", "choice"),
+            ("chk_store_publish", "technical_and_platform", "App store publishing", "Clarifies whose Apple and Google accounts publish the app.", "should", "choice"),
+            ("chk_screens", "pages_or_screens", "Key app screens", "Lists customer, kitchen, and rider screens.", "should", "multi-choice"),
+            ("chk_design_style", "design", "App look & style", "Guides visual tone before selecting brand colours.", "should", "choice"),
+            ("chk_brand_colours", "design", "Brand colours", "Chooses the app colour palette after style is set.", "optional", "choice"),
+            ("chk_content", "content_and_data", "Menu photos & brand assets", "Clarifies who provides dish images, descriptions, and logo.", "should", "choice"),
+            ("chk_integrations", "integrations", "Maps & payment gateways", "Covers address lookup, maps, and payment providers.", "should", "multi-choice"),
+            ("chk_budget", "budget", "Project budget", "Aligns mobile build scope with budget.", "must", "money"),
+            ("chk_deadline", "deadline", "Target launch date", "Sets release and store review timeline.", "must", "date"),
+            ("chk_acceptance", "acceptance", "Testing & launch approval", "Defines test order checks before app release.", "must", "choice"),
+            ("chk_support", "support_and_maintenance", "Updates & support", "Clarifies post-launch bug fixes and OS updates.", "should", "choice"),
+        ]
+        return _clean_items_from_blueprint(rows)
+
+    if "healthcare" in ind or "appointments" in ind:
+        rows = [
+            ("chk_goal", "goal_and_users", "Main goal & users", "Clarifies who books visits and who manages the schedule.", "must", "text"),
+            ("chk_services", "features", "Services information", "Lists services and visit details so visitors know what to book.", "must", "choice"),
+            ("chk_booking", "features", "Online appointment booking", "Defines how visitors pick a service, date, and time slot.", "must", "choice"),
+            ("chk_staff_manage", "features", "Staff booking management", "Lets staff view, reschedule, or cancel bookings cleanly.", "must", "choice"),
+            ("chk_user_flow", "user_flow", "Appointment booking steps", "Maps visitor flow from picking a service to confirmation.", "must", "text"),
+            ("chk_payments", "features", "Payment handling", "Clarifies whether visitors pay online or in person.", "should", "choice"),
+            ("chk_integrations", "integrations", "Reminders & alerts", "Covers booking confirmations and pre-visit reminders.", "should", "multi-choice"),
+            ("chk_pages", "pages_or_screens", "Website pages", "Confirms exact pages included in the scope.", "should", "multi-choice"),
+            ("chk_design_style", "design", "Visual look & style", "Guides overall visual tone before picking colours.", "should", "choice"),
+            ("chk_brand_colours", "design", "Brand colours", "Chooses the palette once visual style is understood.", "optional", "choice"),
+            ("chk_content", "content_and_data", "Text, photos & logo", "Clarifies who supplies service copy, photos, and branding.", "should", "choice"),
+            ("chk_mobile_ready", "technical_and_platform", "Phone-friendly layout", "Ensures visitors can browse and book easily on phones.", "should", "choice"),
+            ("chk_budget", "budget", "Project budget", "Matches scope depth with your spending plan.", "must", "money"),
+            ("chk_deadline", "deadline", "Target launch date", "Sets delivery schedule up to launch day.", "must", "date"),
+            ("chk_acceptance", "acceptance", "Launch approval criteria", "Defines clear checks required before sign-off.", "must", "choice"),
+            ("chk_support", "support_and_maintenance", "Hosting & support", "Clarifies post-launch support duration and updates.", "should", "choice"),
+        ]
+        items = _clean_items_from_blueprint(rows)
+        # Keep unrequested contact/mobile ideas as Suggested rather than confirmed
+        for it in items:
+            if it.id == "chk_mobile_ready" and not re.search(r"\b(?:mobile|phone|phones|responsive)\b", client_text, re.I):
+                it.status = "suggested"
+                it.value = "Responsive layout so pages work smoothly on phones."
+        if not re.search(r"\bcontact\b", client_text, re.I):
+            items.append(
+                PlannedChecklistItemLLM(
+                    id="chk_contact_page_suggested",
+                    group="pages_or_screens",
+                    label="Contact and location page",
+                    whyItMatters="Helps visitors find directions and phone details quickly.",
+                    importance="optional",
+                    answerType="choice",
+                    status="suggested",
+                    value="Suggested contact and location page with address and map.",
+                    quote="",
+                    messageId="",
+                )
+            )
+        return items
 
     if ptype == "website" and "restaurant" in ind:
         rows = [
@@ -359,11 +454,11 @@ def _apply_domain_rules_from_text(
     messages: list[MessageInput],
     asked_questions: list[AskedQuestionInput],
     understanding: ProjectUnderstanding | PlannedUnderstandingLLM | None,
-) -> list[ReplyUpdateLLM]:
+) -> tuple[list[ReplyUpdateLLM], list[PlannedChecklistItemLLM]]:
     """Deterministic pattern & short-answer extraction across client messages for mock mode."""
     client_msgs = [m for m in messages if m.sender == "client"]
     if not client_msgs:
-        return []
+        return [], []
 
     items_by_id = {
         getattr(item, "itemKey", None) or item.id: item
@@ -379,8 +474,10 @@ def _apply_domain_rules_from_text(
                     return k
         return None
     updates_list: list[ReplyUpdateLLM] = []
+    new_items_list: list[PlannedChecklistItemLLM] = []
     seen_item_msg_val: set[tuple[str, str, str]] = set()
     seen_ids_in_run: set[str] = set()
+    seen_new_ids: set[str] = set()
 
     def record(
         item_id: str,
@@ -395,15 +492,16 @@ def _apply_domain_rules_from_text(
         if item_id not in items_by_id:
             return
         cur = items_by_id[item_id]
+        clean_val = ensure_descriptive_value(value, cur.label, status, quote)
         prev_val = getattr(cur, "value", "") or ""
         prev_status = getattr(cur, "status", "missing")
         has_prev_concrete = bool(prev_val.strip()) and prev_status in ("confirmed",)
         corr_flag = is_corr
-        if has_prev_concrete and normalize_text(prev_val) != normalize_text(value) and not corr_flag:
+        if has_prev_concrete and normalize_text(prev_val) != normalize_text(clean_val) and not corr_flag:
             if cur.answerType in ("date", "money", "number") or cur.group in ("budget", "deadline", "pages_or_screens"):
                 corr_flag = True
 
-        dedup_k = (item_id, msg_id, normalize_text(value))
+        dedup_k = (item_id, msg_id, normalize_text(clean_val))
         if dedup_k in seen_item_msg_val:
             return
         seen_item_msg_val.add(dedup_k)
@@ -413,12 +511,46 @@ def _apply_domain_rules_from_text(
             ReplyUpdateLLM(
                 itemId=item_id,
                 status=status,  # type: ignore[arg-type]
-                value=value,
+                value=clean_val,
                 quote=quote,
                 messageId=msg_id,
                 answeredQuestionId=answered_qid,
                 chosenOptionLabel=chosen_opt,
                 isCorrection=corr_flag,
+            )
+        )
+
+    def record_new(
+        item_id: str,
+        group: str,
+        label: str,
+        why: str,
+        importance: str,
+        ans_type: str,
+        status: str,
+        value: str,
+        quote: str,
+        msg_id: str,
+    ):
+        if item_id in items_by_id:
+            record(item_id, status, value, quote, msg_id)
+            return
+        if item_id in seen_new_ids:
+            return
+        seen_new_ids.add(item_id)
+        clean_val = ensure_descriptive_value(value, label, status, quote)
+        new_items_list.append(
+            PlannedChecklistItemLLM(
+                id=item_id,
+                group=group,  # type: ignore[arg-type]
+                label=label,
+                whyItMatters=why,
+                importance=importance,  # type: ignore[arg-type]
+                answerType=ans_type,  # type: ignore[arg-type]
+                status=status,  # type: ignore[arg-type]
+                value=clean_val,
+                quote=quote,
+                messageId=msg_id,
             )
         )
 
@@ -490,7 +622,7 @@ def _apply_domain_rules_from_text(
                         chosen_label = (
                             target_q.options[0].label
                             if target_q.options and not target_q.options[0].isOther
-                            else f"Yes ({target_q.targetLabel or tid})"
+                            else ensure_descriptive_value("yes", target_q.targetLabel or tid, "confirmed", clause, target_q.text)
                         )
                         q_slice = _exact_match(msg.text, r"\b(?:yes|yeah|yep|sure|sounds good)\b") or clause
                         record(tid, "confirmed", chosen_label, q_slice, msg.id, target_q.questionId, chosen_label)
@@ -507,9 +639,100 @@ def _apply_domain_rules_from_text(
         # 2. Direct topic extraction from client wording (multi-item replies work naturally)
         # Goal & Users
         if "chk_goal" in items_by_id:
-            m = _exact_match(msg.text, r"website\s+for\s+my\s+restaurant|mobile\s+app\s+for\s+(?:my\s+)?gym\s+members|ai\s+(?:customer\s+)?support\s+agent|online\s+clothing\s+shop|web\s+app\s+[^.!?\n]+")
+            m = _exact_match(
+                msg.text,
+                r"website\s+for\s+my\s+restaurant|mobile\s+app\s+for\s+(?:my\s+)?gym\s+members|"
+                r"food\s+delivery\s+(?:mobile\s+)?app[^.!?\n]*|ai\s+(?:customer\s+)?support\s+agent|"
+                r"online\s+clothing\s+shop|web\s+app\s+[^.!?\n]+|"
+                r"(?:website|app|portal)\s+(?:for|so)\s+[^.!?\n]+",
+            )
             if m and items_by_id["chk_goal"].status == "missing":
                 record("chk_goal", "confirmed", m, m, msg.id)
+
+        # Appointment / Clinic items
+        if "chk_services" in items_by_id:
+            if m := _exact_match(msg.text, r"(?:patients|visitors|clients)\s+can\s+see\s+(?:our\s+)?services[^.!;\n]*|list\s+(?:our\s+)?services[^.!;\n]*|view\s+(?:our\s+)?services[^.!;\n]*"):
+                record("chk_services", "confirmed", m, m, msg.id)
+        if "chk_booking" in items_by_id:
+            if m := _exact_match(msg.text, r"book\s+a\s+visit\s+by\s+themselves|book\s+(?:an\s+)?appointment[s]?\s+online[^.!;\n]*|online\s+appointment\s+booking[^.!;\n]*"):
+                record("chk_booking", "confirmed", m, m, msg.id, is_corr=is_corr)
+        if "chk_staff_manage" in items_by_id:
+            if m := _exact_match(msg.text, r"(?:receptionist|staff|admin)\s+(?:can\s+)?(?:see|view)\s+and\s+(?:change|manage)\s+(?:the\s+)?bookings[^.!;\n]*|see\s+and\s+change\s+(?:the\s+)?bookings"):
+                record("chk_staff_manage", "confirmed", m, m, msg.id)
+        if "chk_user_flow" in items_by_id:
+            if m := _exact_match(msg.text, r"(?:picks?\s+a\s+service|picks?\s+a\s+date\s+and\s+time)[^.!;\n]+|book\s+a\s+visit\s+by\s+themselves"):
+                if items_by_id["chk_user_flow"].status in ("missing", "unclear"):
+                    record("chk_user_flow", "confirmed", m, m, msg.id)
+
+        # Food delivery mobile app items
+        if "chk_food_catalog" in items_by_id:
+            if m := _exact_match(msg.text, r"(?:browse|view)\s+(?:restaurants|menus|dishes|food)[^.!;\n]*"):
+                record("chk_food_catalog", "confirmed", m, m, msg.id)
+        if "chk_cart_order" in items_by_id:
+            if m := _exact_match(msg.text, r"(?:place|submit)\s+(?:food\s+)?orders?[^.!;\n]*|cart\s+and\s+checkout[^.!;\n]*|order\s+food\s+online[^.!;\n]*"):
+                record("chk_cart_order", "confirmed", m, m, msg.id)
+        if "chk_live_tracking" in items_by_id:
+            if m := _exact_match(msg.text, r"(?:live\s+)?order\s+tracking[^.!;\n]*|track\s+(?:their\s+)?(?:order|delivery)[^.!;\n]*"):
+                record("chk_live_tracking", "confirmed", m, m, msg.id)
+
+        # Business rules & capabilities inside replies -> ALWAYS separate requirements!
+        if m := _exact_match(msg.text, r"(?:no\s+two\s+\w+\s+(?:can\s+book|in)\s+(?:one|the\s+same)\s+(?:time\s+)?slot|(?:two\s+\w+\s+)?must\s+not\s+get\s+the\s+same\s+time\s+slot|same\s+slot\s+cannot\s+be\s+booked\s+twice|दोन\s+रुग्णांना\s+एकाच\s+वेळेत\s+स्लॉट\s+मिळू\s+नये)"):
+            record_new(
+                "chk_rule_unique_slot",
+                "features",
+                "No double booking in one time slot",
+                "Prevents conflicting appointments at the same time.",
+                "must",
+                "text",
+                "confirmed",
+                f"Only one booking is allowed per time slot ({m}).",
+                m,
+                msg.id,
+            )
+        if m := _exact_match(msg.text, r"(?:gets?\s+an\s+)?instant\s+(?:booking\s+)?confirmation[^.!;\n]*"):
+            record_new(
+                "chk_instant_confirmation",
+                "features",
+                "Instant booking confirmation",
+                "Gives visitors immediate confirmation once they book.",
+                "must",
+                "text",
+                "confirmed",
+                f"Visitors receive an instant confirmation after booking ({m}).",
+                m,
+                msg.id,
+            )
+        if m := _exact_match(msg.text, r"(?:a\s+)?reminder\s+(?:one\s+day|24\s*hours?|\d+\s*(?:day|hour)s?)\s+before\s+(?:the\s+)?(?:visit|appointment)[^.!;\n]*"):
+            record_new(
+                "chk_visit_reminder",
+                "integrations",
+                "Reminder one day before visit",
+                "Reduces missed appointments with automated reminders.",
+                "should",
+                "choice",
+                "confirmed",
+                f"Send an automated reminder before the scheduled visit ({m}).",
+                m,
+                msg.id,
+            )
+        if m := _exact_match(msg.text, r"(?:no\s+online\s+payment|online\s+payment\s+(?:is\s+)?not\s+(?:needed|required))[^.!;\n]*|(?:patients|customers)\s+pay\s+at\s+the\s+(?:clinic|counter)[^.!;\n]*"):
+            pay_id = find_item_id("chk_payments") or "chk_payments"
+            val_txt = f"Online payment is not needed. {m[0].upper() + m[1:]}."
+            if pay_id in items_by_id:
+                record(pay_id, "not_relevant", val_txt, m, msg.id)
+            else:
+                record_new(
+                    "chk_payments",
+                    "features",
+                    "Online payment",
+                    "Clarifies whether online checkout is needed or excluded.",
+                    "should",
+                    "choice",
+                    "not_relevant",
+                    val_txt,
+                    m,
+                    msg.id,
+                )
 
         # Restaurant items
         if "chk_menu" in items_by_id:
@@ -594,14 +817,24 @@ def _apply_domain_rules_from_text(
                 if items_by_id[pages_id].status == "missing":
                     record(pages_id, "unclear", m, m, msg.id)
 
-        # Shared: design style vs vague design words
+        # Shared: design style vs vague design words + brand colours
         style_id = find_item_id("chk_design_style", "design")
         if style_id:
-            if m := _exact_match(msg.text, r"clean\s+and\s+simple|warm\s+and\s+friendly|bold\s+and\s+energetic|classic\s+and\s+editorial"):
+            if m := _exact_match(msg.text, r"clean\s+and\s+(?:simple|trustworthy)|warm\s+and\s+friendly|bold\s+and\s+energetic|classic\s+and\s+editorial"):
                 record(style_id, "confirmed", m, m, msg.id)
             elif m := _exact_match(msg.text, r"\b(?:modern|minimal|clean|simple|sleek|easy\s+to\s+use)\b"):
                 if items_by_id[style_id].status == "missing":
                     record(style_id, "unclear", m, m, msg.id)
+
+        colour_id = find_item_id("chk_brand_colours")
+        if colour_id:
+            if m := _exact_match(
+                msg.text,
+                r"(?:using\s+(?:the\s+)?)?[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+palette|"
+                r"(?:brand\s+)?colou?rs?\s*[:\-]\s*[^.!;\n]+|"
+                r"(?:soft\s+(?:sky\s+)?blue|gentle\s+teal|sky\s+blue|navy\s+blue|emerald\s+green|coral\s+orange)[^.!;\n]*",
+            ):
+                record(colour_id, "confirmed", m, m, msg.id)
 
         # Shared: content ownership
         content_id = find_item_id("chk_content", "content_and_data")
@@ -609,10 +842,14 @@ def _apply_domain_rules_from_text(
             if m := _exact_match(msg.text, r"I\s+will\s+send\s+(?:all\s+)?(?:the\s+)?(?:photos|images|text|content)[^.!;\n]*|we\s+will\s+(?:provide|send)\s+[^.!;\n]+"):
                 record(content_id, "confirmed", m, m, msg.id)
 
-        # Shared: budget
+        # Shared: budget (capture ranges like ₹30,000 to ₹40,000 cleanly!)
         budget_id = find_item_id("chk_budget", "budget")
         if budget_id:
-            if m := _exact_match(msg.text, r"(?:[$€£₹]\s*\d+(?:,\d+)*(?:\s*k)?|\b\d+(?:,\d+)*\s*(?:dollars|usd|eur|inr|rupees)\b)"):
+            if m := _exact_match(
+                msg.text,
+                r"(?:[$€£₹]\s*\d+(?:,\d+)*(?:\s*k)?(?:\s*(?:to|-|–)\s*[$€£₹]?\s*\d+(?:,\d+)*(?:\s*k)?)?|"
+                r"\b\d+(?:,\d+)*\s*(?:to|-|–)?\s*(?:\d+(?:,\d+)*\s*)?(?:dollars|usd|eur|inr|rupees)\b)",
+            ):
                 st = "unclear" if ("around" in low or "approx" in low or "maybe" in low) else "confirmed"
                 record(budget_id, st, m, m, msg.id, is_corr=is_corr)
             elif m := _exact_match(msg.text, r"\b(?:small|not\s+(?:a\s+)?big|tight|low|limited|flexible)\s+budget\b"):
@@ -636,8 +873,23 @@ def _apply_domain_rules_from_text(
         # Shared: acceptance
         acc_id = find_item_id("chk_acceptance", "acceptance")
         if acc_id:
-            if m := _exact_match(msg.text, r"(?:approve|sign\s+off|accept)\s+(?:on\s+|after\s+)?[^.!;\n]+"):
+            if m := _exact_match(
+                msg.text,
+                r"(?:work\s+is\s+accepted\s+when|accepted\s+when|acceptance(?:\s+criteria)?\s*[:\-]|ready\s+when)\s*[^.!;\n]+|"
+                r"(?:approve|sign\s+off|accept)\s+(?:on\s+|after\s+)?[^.!;\n]+",
+            ):
                 record(acc_id, "confirmed", m, m, msg.id)
+
+        # Shared: support & maintenance
+        supp_id = find_item_id("chk_support", "support_and_maintenance")
+        if supp_id:
+            if m := _exact_match(
+                msg.text,
+                r"\b\d+\s*(?:months?|years?)\s*(?:,\s*(?:basic|standard|full))?(?:\s+(?:support|maintenance))?|"
+                r"(?:support|maintenance)\s*[:\-]\s*[^.!;\n]+|"
+                r"\b(?:basic|monthly|post[\s-]*launch)\s+(?:support|maintenance)\b[^.!;\n]*",
+            ):
+                record(supp_id, "confirmed", m, m, msg.id)
 
         # Generic standalone "You decide" / "Not needed" outside Q&A clause when msg has only that phrase
         if len(client_msgs) > 1 and msg.id == latest_client_msg.id and unanswered_asked:
@@ -645,12 +897,12 @@ def _apply_domain_rules_from_text(
             if first_q.targetItemId in items_by_id and first_q.targetItemId not in seen_ids_in_run:
                 if YOU_DECIDE_RE.search(clean_text):
                     q_slice = _exact_match(msg.text, YOU_DECIDE_RE) or clean_text.strip()
-                    record(first_q.targetItemId, "delegated", "Developer to decide", q_slice, msg.id, first_q.questionId, "Developer to decide")
+                    record(first_q.targetItemId, "delegated", "Developer to recommend and confirm with client", q_slice, msg.id, first_q.questionId, "Developer to decide")
                 elif NOT_NEEDED_RE.search(clean_text):
                     q_slice = _exact_match(msg.text, NOT_NEEDED_RE) or clean_text.strip()
-                    record(first_q.targetItemId, "not_relevant", "Not needed", q_slice, msg.id, first_q.questionId, "Not needed")
+                    record(first_q.targetItemId, "not_relevant", "Not needed for this project", q_slice, msg.id, first_q.questionId, "Not needed")
 
-    return updates_list
+    return updates_list, new_items_list
 
 
 def understand_and_plan_mock(messages: list[MessageInput]) -> PlanLLMOutput:
@@ -810,7 +1062,7 @@ def build_candidate_question_mock(
             text="Do members need workout plans saved for offline use?",
             whyItMatters=item.whyItMatters or "Supports gyms with weak phone signal.",
             options=[
-                _make_option("opt_a", "Yes, offline workouts", "View saved plans with no signal"),
+                _make_option("opt_a", "Offline workout plans", "View saved plans with no signal"),
                 _make_option("opt_b", "Online only is fine", "Members have gym Wi-Fi"),
                 other,
             ],
@@ -1071,7 +1323,7 @@ def fill_and_write_mock(
     priority_targets: list[str],
     allow_colours: bool,
 ) -> ReplyTurnLLMOutput:
-    updates = _apply_domain_rules_from_text(checklist, messages, asked_questions, understanding)
+    updates, new_items = _apply_domain_rules_from_text(checklist, messages, asked_questions, understanding)
     updated_ids = {u.itemId for u in updates if u.status in ("confirmed", "delegated", "not_relevant")}
 
     # Determine confirmed design style value if already filled
@@ -1099,6 +1351,7 @@ def fill_and_write_mock(
 
     return ReplyTurnLLMOutput(
         updates=updates,
+        newItems=new_items,
         scopeChanged=False,
         signals=detect_signals(messages),
         candidateQuestions=candidates,

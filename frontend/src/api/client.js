@@ -157,14 +157,33 @@ export const projectsApi = {
     const { data } = await apiClient.post(`/projects/${id}/approve`, payload);
     return data;
   },
-  async downloadBriefPdf(id, version) {
-    const params = version ? { version } : undefined;
+  async downloadBriefPdf(id, version, part = 'client') {
+    const params = {};
+    if (version) params.version = version;
+    if (part) params.part = part;
     const response = await apiClient.get(`/projects/${id}/brief/pdf`, {
       params,
       responseType: 'blob',
-      timeout: 20000,
+      timeout: 25000,
     });
     return response.data;
+  },
+
+  async getDeveloperPack(id, version) {
+    const params = version ? { version } : undefined;
+    const { data } = await apiClient.get(`/projects/${id}/brief/developer-pack`, {
+      params,
+    });
+    return data;
+  },
+
+  async generateDeveloperPack(id, payload = {}) {
+    const { data } = await apiClient.post(
+      `/projects/${id}/brief/developer-pack/generate`,
+      payload,
+      { timeout: 90000 }
+    );
+    return data;
   },
 };
 

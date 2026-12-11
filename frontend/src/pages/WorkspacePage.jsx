@@ -87,6 +87,12 @@ export function WorkspacePage() {
   const [savingBrief, setSavingBrief] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [devPackProgress, setDevPackProgress] = useState({
+    active: false,
+    step: 0,
+    total: 3,
+    label: '',
+  });
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -426,6 +432,7 @@ export function WorkspacePage() {
         stage: res.stage,
       }));
       setQuestionsDirty(false);
+      await refreshBriefAndVersions();
       return true;
     } catch (err) {
       showToast({
@@ -465,15 +472,22 @@ export function WorkspacePage() {
     }
   };
 
-  const handleDownloadPdf = async (version) => {
+  const handleDownloadPdf = async (version, part = 'client') => {
     setDownloadingPdf(true);
     try {
-      const blob = await projectsApi.downloadBriefPdf(id, version);
+      const targetVersion =
+        version !== undefined
+          ? version
+          : brief?.isStaleComparedToLive
+            ? undefined
+            : brief?.version;
+      const blob = await projectsApi.downloadBriefPdf(id, targetVersion, part);
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
-      const vSuffix = version ? `-v${version}` : '';
+      const vSuffix = targetVersion ? `-v${targetVersion}` : '';
+      const prefix = part === 'full' ? 'developer-pack' : 'client-brief';
       link.href = url;
-      link.download = `briefready-${project?.title?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || id}${vSuffix}.pdf`;
+      link.download = `${prefix}-${project?.title?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || id}${vSuffix}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -486,6 +500,79 @@ export function WorkspacePage() {
       });
     } finally {
       setDownloadingPdf(false);
+    }
+  };
+
+  const handleGenerateDeveloperPack = async ({
+    version,
+    batch,
+    force = false,
+  } = {}) => {
+    const batchSteps = [
+      { id: 'product_and_flows', label: 'User stories, flows & business rules' },
+      { id: 'architecture_and_design', label: 'Data model, APIs, tech & design' },
+      { id: 'delivery_and_traceability', label: 'Build plan, QA & traceability' },
+    ];
+    const targetVersion = version || brief?.version || undefined;
+    const currentBatches = brief?.developerPack?.batches || {};
+    let stepsToRun;
+    if (batch) {
+      const startIdx = Math.max(
+        0,
+        batchSteps.findIndex((b) => b.id === batch)
+      );
+      stepsToRun = batchSteps
+        .slice(startIdx)
+        .filter((s, i) => i === 0 || currentBatches[s.id] !== 'completed');
+    } else if (force) {
+      stepsToRun = batchSteps;
+    } else {
+      stepsToRun = batchSteps.filter((s) => currentBatches[s.id] !== 'completed');
+    }
+
+    if (stepsToRun.length === 0) {
+      stepsToRun = [{ id: undefined, label: 'Checking cached Developer Pack' }];
+    }
+
+    setDevPackProgress({
+      active: true,
+      step: 1,
+      total: stepsToRun.length,
+      label: stepsToRun[0].label,
+    });
+
+    try {
+      for (let i = 0; i < stepsToRun.length; i += 1) {
+        const current = stepsToRun[i];
+        setDevPackProgress({
+          active: true,
+          step: i + 1,
+          total: stepsToRun.length,
+          label: current.label,
+        });
+        await projectsApi.generateDeveloperPack(id, {
+          ...(targetVersion ? { version: targetVersion } : {}),
+          ...(current.id ? { batch: current.id } : {}),
+          ...(force ? { force: true } : {}),
+        });
+        await refreshBriefAndVersions();
+      }
+      showToast({
+        type: 'success',
+        title: 'Developer Pack ready',
+        message: 'Part B technical specs generated and cached for this brief version.',
+      });
+      return true;
+    } catch (err) {
+      await refreshBriefAndVersions();
+      showToast({
+        type: 'error',
+        title: 'Developer Pack step failed',
+        message: `${err.message} Completed sections were kept — click Retry to resume.`,
+      });
+      return false;
+    } finally {
+      setDevPackProgress({ active: false, step: 0, total: 3, label: '' });
     }
   };
 
@@ -873,6 +960,8 @@ export function WorkspacePage() {
                   activeTab={rightTab}
                   onTabChange={setRightTab}
                   project={project}
+                  requirements={requirements}
+                  savingReqId={savingReqId}
                   questions={questions}
                   brief={brief}
                   approval={approval}
@@ -881,12 +970,14 @@ export function WorkspacePage() {
                   savingBrief={savingBrief}
                   downloadingPdf={downloadingPdf}
                   approving={approving}
-                  questionsDirty={questionsDirty}
-                  briefDirty={briefDirty}
+                  devPackProgress={devPackProgress}
                   onSaveQuestions={handleUpdateQuestions}
                   onActionQuestions={handleUpdateQuestions}
                   onSaveBrief={handleSaveBrief}
                   onDownloadPdf={handleDownloadPdf}
+                  onGenerateDeveloperPack={handleGenerateDeveloperPack}
+                  onUpdateRequirement={handleSaveRequirementEdit}
+                  onRemoveRequirement={handleRemoveRequirement}
                   onSubmitApproval={handleSubmitApproval}
                   onQuestionsDirtyChange={setQuestionsDirty}
                   onBriefDirtyChange={setBriefDirty}

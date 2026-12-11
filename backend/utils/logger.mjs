@@ -22,6 +22,8 @@ const ALLOWED_KEYS = new Set([
   'outcome',
   'syncedCount',
   'pollMs',
+  'batch',
+  'part',
 ]);
 
 function sanitizeMeta(meta = {}) {

@@ -422,3 +422,224 @@ def values_conflict(
         return False
 
     return True
+
+
+BARE_YES_RE = re.compile(r"^(?:yes|yeah|yep|yup|true|ok|okay|sure|y)\.?$", re.I)
+BARE_NO_RE = re.compile(r"^(?:no|nope|nah|false|n)\.?$", re.I)
+YES_PREFIX_RE = re.compile(r"^(?:yes|yeah|yep|sure)[,:\-\s]+(.+)$", re.I)
+NO_PREFIX_RE = re.compile(r"^(?:no|nope)\s*[,:\-]\s*(.+)$", re.I)
+
+GENERIC_INTRO_RE = re.compile(
+    r"^(?:i|we)\s+(?:run|own|have|manage|operate)\s+(?:a|an|the)?\s*(?:small|local|new|family)?\s*[a-z\s]{2,40}$",
+    re.I,
+)
+STYLE_ONLY_RE = re.compile(
+    r"^(?:clean|trustworthy|modern|simple|minimal|warm|friendly|bold|classic|sleek|fresh|professional|nice|and|\s|,)+$",
+    re.I,
+)
+
+TOPIC_EVIDENCE_PATTERNS = {
+    "pages_or_screens": re.compile(
+        r"\b(?:page|pages|screen|screens|tab|tabs|view|views|home|menu|contact|about|location|"
+        r"cart|checkout|dashboard|profile|login|sign\s*in|booking|admin|search|track|catalog|services)\b"
+        r"|पृष्ठ|पेज|स्क्रीन",
+        re.I,
+    ),
+    "mobile_platform": re.compile(
+        r"\b(?:mobile|phone|phones|smartphone|tablet|ios|android|iphone|ipad|responsive|"
+        r"on\s+phones|offline|app\s*store|play\s*store|mobile\s+app|native\s+app)\b|मोबाइल|फोन",
+        re.I,
+    ),
+    "brand_colours": re.compile(
+        r"\b(?:colou?r|colou?rs|palette|shade|shades|theme|blue|teal|green|red|yellow|orange|"
+        r"purple|pink|black|white|gr[ae]y|navy|cream|gold|silver|brown|coral|emerald|sage|"
+        r"slate|indigo|maroon|cyan|beige|turquoise|sky)\b|#[0-9a-f]{6}\b|रंग",
+        re.I,
+    ),
+    "design_style": re.compile(
+        r"\b(?:clean|trustworthy|modern|warm|friendly|bold|simple|minimal|classic|sleek|fresh|"
+        r"editorial|professional|calm|playful|luxurious|dark|light|style|look|feel|tone|design)\b",
+        re.I,
+    ),
+    "budget": re.compile(
+        r"[$€£₹]|\d|\b(?:rs\.?|inr|usd|eur|gbp|rupees?|dollars?|lakh|crore|budget|cost|price|free)\b|बजट|रुपये",
+        re.I,
+    ),
+    "deadline": re.compile(
+        r"\d|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+        r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|"
+        r"week|weeks|month|months|day|days|year|launch|go\s*live|deliver|delivery|deadline|"
+        r"timeline|asap|soon|quickly|right\s+away)\b|तारीख|महीने",
+        re.I,
+    ),
+    "acceptance": re.compile(
+        r"\b(?:accept|accepted|acceptance|approve|approval|sign[\s-]*off|pilot|trial|uat|test|verify|verified|"
+        r"check|confirm|confirmation|staging|ready\s+when|done\s+when|works\s+when|"
+        r"right\s+away|at\s+once|cannot\s+be\s+booked|no\s+two)\b|स्वीकार|मंजूरी",
+        re.I,
+    ),
+    "support_and_maintenance": re.compile(
+        r"\b(?:support|maintain|maintenance|hosting|host|domain|update|updates|fix|fixes|bug|"
+        r"bugs|amc|care|backup|post[\s-]*launch|after\s+launch|months?\b.*\bsupport)\b|सपोर्ट|देखभाल",
+        re.I,
+    ),
+    "content_and_data": re.compile(
+        r"\b(?:text|copy|photo|photos|image|images|logo|video|videos|content|data|menu|"
+        r"docs|faq|faqs|pdf|send|provide|write|upload|assets?|language|hindi|marathi|bilingual)\b"
+        r"|फोटो|कंटेंट|माहिती|मजकूर|परिचय|मराठी|हिंदी",
+        re.I,
+    ),
+    "integrations": re.compile(
+        r"\b(?:whatsapp|sms|email|gmail|telegram|stripe|upi|razorpay|pay|payment|payments|"
+        r"map|maps|calendar|slack|crm|webhook|api|alert|alerts|reminder|reminders|"
+        r"notification|notifications|clinic|cash)\b",
+        re.I,
+    ),
+}
+
+
+def is_bare_yes_no(value: str) -> bool:
+    v = (value or "").strip()
+    return bool(BARE_YES_RE.match(v) or BARE_NO_RE.match(v))
+
+
+def ensure_descriptive_value(
+    value: str,
+    label: str,
+    status: str,
+    quote: str = "",
+    answered_question: str = "",
+) -> str:
+    """Ensure requirement values are descriptive sentences/phrases, never bare Yes or No."""
+    val = (value or "").strip()
+    clean_label = (label or "This feature").strip()
+    clean_quote = (quote or "").strip()
+
+    if status == "missing":
+        return ""
+    if status == "delegated":
+        if not val or is_bare_yes_no(val) or val.lower() in ("you decide", "your call", "up to you"):
+            return f"Developer to recommend and confirm {clean_label.lower()} with the client."
+        return val
+    if status == "not_relevant":
+        if not val or is_bare_yes_no(val) or val.lower() in ("not needed", "no need", "n/a"):
+            if clean_quote and clean_quote.lower() not in ("not needed", "no need", "no", "n/a"):
+                return f"{clean_label} is not needed ({clean_quote})."
+            return f"{clean_label} is not needed for this project."
+        if m := NO_PREFIX_RE.match(val):
+            tail = m.group(1).strip().rstrip(".")
+            return f"{clean_label} is not needed. {tail[0].upper() + tail[1:] if tail else ''}".strip()
+        return val
+
+    if not val:
+        return val
+
+    if BARE_YES_RE.match(val) or re.match(r"^yes\s*\([^)]+\)$", val, re.I):
+        if answered_question:
+            return f"Confirmed: {clean_label} is included as discussed."
+        return f"{clean_label} is included in the scope."
+
+    if BARE_NO_RE.match(val):
+        if clean_quote and not BARE_NO_RE.match(clean_quote):
+            return f"{clean_label} is not included ({clean_quote})."
+        return f"{clean_label} is not included."
+
+    if m := YES_PREFIX_RE.match(val):
+        tail = m.group(1).strip()
+        if tail:
+            return tail[0].upper() + tail[1:]
+
+    if m := NO_PREFIX_RE.match(val):
+        tail = m.group(1).strip()
+        if tail:
+            return f"Not included: {tail[0].upper() + tail[1:]}"
+
+    return val
+
+
+def quote_supports_item(
+    *,
+    group: str,
+    item_key: str,
+    label: str,
+    value: str,
+    quote: str,
+    has_answered_question: bool = False,
+) -> bool:
+    """Verify that a client quote actually supports the specific item, not just exists."""
+    q = (quote or "").strip()
+    if not q:
+        return False
+
+    # Contextual answers to an explicit prior question targeting this item are valid support
+    if has_answered_question and (
+        is_bare_yes_no(q)
+        or re.search(
+            r"\b(?:option\s+[a-d1-4]|(?:first|second|third|fourth)\s+one|you\s+decide|"
+            r"not\s+needed|no\s+need|skip|1st|2nd|3rd)\b",
+            q,
+            re.I,
+        )
+    ):
+        return True
+
+    key_lbl = f"{item_key} {label} {value}".lower()
+
+    # Check specific item topic rules regardless of which group the LLM picked
+    if any(w in key_lbl for w in ("contact page", "location page", "pages", "screens", "screen list")):
+        if not TOPIC_EVIDENCE_PATTERNS["pages_or_screens"].search(q):
+            return False
+
+    if any(w in key_lbl for w in ("mobile", "phone", "responsive", "ios", "android", "offline", "store publish")):
+        if STYLE_ONLY_RE.match(q) or GENERIC_INTRO_RE.match(q):
+            return False
+        if not TOPIC_EVIDENCE_PATTERNS["mobile_platform"].search(q):
+            return False
+
+    if any(w in key_lbl for w in ("colour", "color", "palette")):
+        if not TOPIC_EVIDENCE_PATTERNS["brand_colours"].search(q):
+            return False
+
+    if group == "pages_or_screens":
+        if GENERIC_INTRO_RE.match(q):
+            return False
+        return bool(
+            TOPIC_EVIDENCE_PATTERNS["pages_or_screens"].search(q)
+            or re.search(r",\s*[A-Z][a-z]+|\band\b\s+[A-Z][a-z]+", q)
+            or normalize_count(q) is not None
+        )
+
+    if group == "technical_and_platform":
+        if STYLE_ONLY_RE.match(q) or GENERIC_INTRO_RE.match(q):
+            return False
+        if any(w in key_lbl for w in ("mobile", "phone", "responsive", "ios", "android", "offline", "store")):
+            return bool(TOPIC_EVIDENCE_PATTERNS["mobile_platform"].search(q))
+        return len(q.split()) >= 2
+
+    if group == "design":
+        if any(w in key_lbl for w in ("colour", "color", "palette")):
+            return bool(TOPIC_EVIDENCE_PATTERNS["brand_colours"].search(q))
+        return bool(TOPIC_EVIDENCE_PATTERNS["design_style"].search(q))
+
+    if group == "budget":
+        return bool(TOPIC_EVIDENCE_PATTERNS["budget"].search(q))
+
+    if group == "deadline":
+        return bool(TOPIC_EVIDENCE_PATTERNS["deadline"].search(q))
+
+    if group == "acceptance":
+        return bool(TOPIC_EVIDENCE_PATTERNS["acceptance"].search(q))
+
+    if group == "support_and_maintenance":
+        return bool(TOPIC_EVIDENCE_PATTERNS["support_and_maintenance"].search(q))
+
+    if group == "content_and_data":
+        return bool(TOPIC_EVIDENCE_PATTERNS["content_and_data"].search(q))
+
+    if group == "integrations":
+        return bool(TOPIC_EVIDENCE_PATTERNS["integrations"].search(q))
+
+    if group == "features" and GENERIC_INTRO_RE.match(q):
+        return False
+
+    return True

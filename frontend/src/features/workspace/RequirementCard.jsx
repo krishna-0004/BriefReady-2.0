@@ -177,6 +177,49 @@ export function RequirementCard({
                 : requirement.value?.trim() || 'To be confirmed'}
           </p>
 
+          {requirement.status === 'suggested' && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-unclear/35 bg-unclear-soft px-2.5 py-2 text-xs">
+              <span className="text-ink">
+                Suggested idea — excluded from Client Brief unless confirmed.
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  disabled={isSaving}
+                  onClick={() =>
+                    onSaveEdit(requirement.id, {
+                      status: 'confirmed',
+                      changeNote: 'Confirmed suggested item into scope',
+                    })
+                  }
+                >
+                  Confirm
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  disabled={isSaving}
+                  onClick={() => setEditing(true)}
+                >
+                  Edit
+                </Button>
+                {onRemove && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs text-missing hover:bg-missing-soft"
+                    disabled={isSaving}
+                    onClick={() => onRemove(requirement.id)}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
           {requirement.status === 'delegated' && (
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/25 bg-accent-soft/60 px-2.5 py-2 text-xs">
               <span className="inline-flex items-center gap-1.5 text-ink">
@@ -368,6 +411,7 @@ export function RequirementCard({
                 className="h-9 rounded-lg border border-border bg-surface px-2.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <option value="confirmed">Confirmed</option>
+                <option value="suggested">Suggested</option>
                 <option value="unclear">Unclear</option>
                 <option value="delegated">You decide</option>
                 <option value="missing">Missing</option>

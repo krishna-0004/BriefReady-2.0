@@ -124,7 +124,7 @@ def _is_core_scope_settled(items: list[RequirementItem]) -> bool:
         if r.group in ("goal_and_users", "features", "user_flow")
         and r.importance == "must"
         and not r.deferred
-        and r.status != "not_relevant"
+        and r.status not in ("not_relevant", "suggested")
     ]
     if not core:
         return True
@@ -145,7 +145,7 @@ def rank_open_checklist_items(
 
     scored: list[tuple[int, int, RequirementItem]] = []
     for idx, item in enumerate(items):
-        if item.deferred or item.status in ("confirmed", "delegated", "not_relevant"):
+        if item.deferred or item.status in ("confirmed", "delegated", "not_relevant", "suggested"):
             continue
         if is_colour_item(item) and not allow_colours:
             continue
