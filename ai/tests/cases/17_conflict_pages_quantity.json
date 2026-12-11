@@ -1,0 +1,32 @@
+{
+  "id": "conflict_02",
+  "category": "conflicting",
+  "description": "Page count conflict between 3 pages and 5 pages",
+  "request": {
+    "projectId": "case-conflict-02",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "Build a company website with 3 pages.",
+        "sentAt": "2026-12-01T15:30:00Z"
+      },
+      {
+        "id": "msg-2",
+        "sender": "client",
+        "text": "Actually make it 5 pages instead.",
+        "sentAt": "2026-12-01T15:35:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "conflictSlots": ["pages"],
+    "unclearSlots": ["pages"],
+    "minSourcesBySlot": {
+      "pages": 2
+    },
+    "maxQuestions": 3
+  }
+}

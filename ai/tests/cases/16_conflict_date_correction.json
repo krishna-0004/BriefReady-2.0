@@ -1,0 +1,32 @@
+{
+  "id": "conflict_01",
+  "category": "conflicting",
+  "description": "Date correction conflict keeping both sources for review",
+  "request": {
+    "projectId": "case-conflict-01",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We need a restaurant website with table reservations only. Delivery on 20 December 2026.",
+        "sentAt": "2026-12-01T15:15:00Z"
+      },
+      {
+        "id": "msg-2",
+        "sender": "client",
+        "text": "Change it to 25 December 2026.",
+        "sentAt": "2026-12-01T15:20:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "conflictSlots": ["deadline"],
+    "unclearSlots": ["deadline"],
+    "minSourcesBySlot": {
+      "deadline": 2
+    },
+    "maxQuestions": 3
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "vague_03",
+  "category": "vague",
+  "description": "Vague client portal with basic pages and reasonable budget",
+  "request": {
+    "projectId": "case-vague-03",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We want a nice client portal with a few pages and payment integration. Reasonable budget, delivery next month, content TBD.",
+        "sentAt": "2026-12-01T12:30:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "unclearSlots": ["pages", "design", "budget", "deadline", "content_ownership"],
+    "forbiddenConfirmedSlots": ["pages", "design", "budget", "deadline", "content_ownership"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

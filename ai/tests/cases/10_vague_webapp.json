@@ -1,0 +1,24 @@
+{
+  "id": "vague_05",
+  "category": "vague",
+  "description": "Vague web app request with standard security and fast performance",
+  "request": {
+    "projectId": "case-vague-05",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "Need a cool web app with online ordering and basic pages. Needs fast performance and standard security. Budget TBD, launch right away.",
+        "sentAt": "2026-12-01T13:00:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "unclearSlots": ["core_flow", "pages", "design", "constraints", "budget", "deadline"],
+    "forbiddenConfirmedSlots": ["pages", "design", "constraints", "budget", "deadline"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

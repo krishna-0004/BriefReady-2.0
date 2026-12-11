@@ -1,0 +1,32 @@
+{
+  "id": "conflict_04",
+  "category": "conflicting",
+  "description": "Core booking flow scope change conflict",
+  "request": {
+    "projectId": "case-conflict-04",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We want a restaurant website with table reservations only.",
+        "sentAt": "2026-12-01T16:00:00Z"
+      },
+      {
+        "id": "msg-2",
+        "sender": "client",
+        "text": "Change it to table reservations and online food delivery.",
+        "sentAt": "2026-12-01T16:05:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "conflictSlots": ["core_flow"],
+    "unclearSlots": ["core_flow"],
+    "minSourcesBySlot": {
+      "core_flow": 2
+    },
+    "maxQuestions": 3
+  }
+}

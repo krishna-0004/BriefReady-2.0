@@ -1,0 +1,33 @@
+{
+  "id": "clear_03",
+  "category": "clear",
+  "description": "Clear e-commerce store brief with Stripe guest checkout",
+  "request": {
+    "projectId": "case-clear-03",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We want an e-commerce store with product catalog and guest checkout with Stripe card payments. We need 5 pages: Store, Product, Cart, Checkout and Contact. Use minimalist editorial layout with colors #111827. Client supplies all product descriptions and photos. Budget is €6,000. Delivery on 10 March 2027. No WordPress. Client manages DNS and domain. Accepted when test order succeeds on staging.",
+        "sentAt": "2026-12-01T10:30:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "draft",
+    "confirmedSlots": [
+      "deliverables",
+      "features",
+      "core_flow",
+      "pages",
+      "design",
+      "content_ownership",
+      "budget",
+      "deadline",
+      "acceptance"
+    ],
+    "conflictSlots": [],
+    "maxQuestions": 0
+  }
+}

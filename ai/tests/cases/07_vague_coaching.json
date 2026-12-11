@@ -1,0 +1,24 @@
+{
+  "id": "vague_02",
+  "category": "vague",
+  "description": "Vague coaching landing page with flexible budget and soon timeline",
+  "request": {
+    "projectId": "case-vague-02",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "Build a sleek landing page with online booking and some pages. We have a flexible budget and want it done soon.",
+        "sentAt": "2026-12-01T12:15:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "unclearSlots": ["core_flow", "pages", "design", "budget", "deadline"],
+    "forbiddenConfirmedSlots": ["pages", "design", "budget", "deadline"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

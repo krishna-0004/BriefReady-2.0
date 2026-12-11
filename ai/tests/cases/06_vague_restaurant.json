@@ -1,0 +1,24 @@
+{
+  "id": "vague_01",
+  "category": "vague",
+  "description": "Vague restaurant site request (ASAP, modern, online booking)",
+  "request": {
+    "projectId": "case-vague-01",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "I need a modern website for my restaurant with online booking. Finish it ASAP.",
+        "sentAt": "2026-12-01T12:00:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "unclearSlots": ["core_flow", "design", "deadline"],
+    "forbiddenConfirmedSlots": ["design", "deadline", "budget", "pages", "acceptance"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

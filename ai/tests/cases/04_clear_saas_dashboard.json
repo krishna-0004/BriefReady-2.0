@@ -1,0 +1,33 @@
+{
+  "id": "clear_04",
+  "category": "clear",
+  "description": "Clear SaaS analytics dashboard brief",
+  "request": {
+    "projectId": "case-clear-04",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "Create a SaaS analytics dashboard with analytics charts and self-serve signup with role-based dashboard. Need 4 screens: Login, Overview, Reports and Settings. Follow our brand guide in Figma. We will supply all text and icons. Budget is $12,000. Deadline is 2027-04-01. Must be GDPR compliant. Developer handles deployment and monitoring. Ready when CSV export and signup flow pass end-to-end QA.",
+        "sentAt": "2026-12-01T11:00:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "draft",
+    "confirmedSlots": [
+      "deliverables",
+      "features",
+      "core_flow",
+      "pages",
+      "design",
+      "content_ownership",
+      "budget",
+      "deadline",
+      "acceptance"
+    ],
+    "conflictSlots": [],
+    "maxQuestions": 0
+  }
+}

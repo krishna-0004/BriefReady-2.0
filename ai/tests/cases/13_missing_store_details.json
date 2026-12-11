@@ -1,0 +1,24 @@
+{
+  "id": "missing_03",
+  "category": "missing",
+  "description": "Missing core flow, deadline, design, and acceptance despite budget given",
+  "request": {
+    "projectId": "case-missing-03",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We want an e-commerce store with product catalog and photo gallery. Budget is $7,500. Client provides product photos and text.",
+        "sentAt": "2026-12-01T14:30:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "confirmedSlots": ["deliverables", "features", "budget", "content_ownership"],
+    "missingSlots": ["core_flow", "pages", "design", "deadline", "acceptance"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

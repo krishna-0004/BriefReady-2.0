@@ -1,0 +1,33 @@
+{
+  "id": "clear_02",
+  "category": "clear",
+  "description": "Clear clinic appointment portal with explicit scope and dates",
+  "request": {
+    "projectId": "case-clear-02",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "Build a clinic appointment portal with patient intake form and patient appointment scheduling with confirmation emails. Include 4 pages: Home, Doctors, Book and Contact. Follow our Figma design mockups. Client provides copy and doctor photos. Budget is $8,000. Launch on 2027-02-20. Must be WCAG AA accessible. You handle deployment and hosting. Sign-off after staging walkthrough.",
+        "sentAt": "2026-12-01T10:15:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "draft",
+    "confirmedSlots": [
+      "deliverables",
+      "features",
+      "core_flow",
+      "pages",
+      "design",
+      "content_ownership",
+      "budget",
+      "deadline",
+      "acceptance"
+    ],
+    "conflictSlots": [],
+    "maxQuestions": 0
+  }
+}

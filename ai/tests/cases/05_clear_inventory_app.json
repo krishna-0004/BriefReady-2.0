@@ -1,0 +1,33 @@
+{
+  "id": "clear_05",
+  "category": "clear",
+  "description": "Clear internal inventory web app brief",
+  "request": {
+    "projectId": "case-clear-05",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We need an internal inventory web app with stock alerts and CSV import. Include 3 screens: Inventory, Alerts and Audit. Use dark theme with slate accents. You write all help copy and we supply product SKUs. Budget is $5,500. Target date 25 February 2027. English and Spanish only. Our IT team handles internal hosting. Approved after warehouse staff walkthrough.",
+        "sentAt": "2026-12-01T11:30:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "draft",
+    "confirmedSlots": [
+      "deliverables",
+      "features",
+      "core_flow",
+      "pages",
+      "design",
+      "content_ownership",
+      "budget",
+      "deadline",
+      "acceptance"
+    ],
+    "conflictSlots": [],
+    "maxQuestions": 0
+  }
+}

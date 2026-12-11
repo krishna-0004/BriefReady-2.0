@@ -1,0 +1,24 @@
+{
+  "id": "missing_02",
+  "category": "missing",
+  "description": "Missing pages, design, budget, content, and acceptance",
+  "request": {
+    "projectId": "case-missing-02",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "Build a booking portal with 1-on-1 tutoring bookings with calendar sync. Delivery on 15 January 2027.",
+        "sentAt": "2026-12-01T14:15:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "confirmedSlots": ["deliverables", "core_flow", "deadline"],
+    "missingSlots": ["pages", "design", "content_ownership", "budget", "acceptance"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

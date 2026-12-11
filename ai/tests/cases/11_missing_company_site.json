@@ -1,0 +1,24 @@
+{
+  "id": "missing_01",
+  "category": "missing",
+  "description": "Missing budget, deadline, content, and acceptance",
+  "request": {
+    "projectId": "case-missing-01",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We need a company website with contact form and 4 pages: Home, Services, About and Contact. Follow our brand guide colors #1D4ED8.",
+        "sentAt": "2026-12-01T14:00:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "confirmedSlots": ["deliverables", "features", "pages", "design"],
+    "missingSlots": ["budget", "deadline", "content_ownership", "acceptance"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

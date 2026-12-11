@@ -1,0 +1,30 @@
+{
+  "id": "missing_04",
+  "category": "missing",
+  "description": "Developer message context does not count as client evidence for missing slots",
+  "request": {
+    "projectId": "case-missing-04",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "Build a portfolio website with contact form. Pages: Home, Work and Contact.",
+        "sentAt": "2026-12-01T14:45:00Z"
+      },
+      {
+        "id": "msg-2",
+        "sender": "developer",
+        "text": "Internal note: client budget is probably $3,000 and deadline 20 December 2026.",
+        "sentAt": "2026-12-01T14:50:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "confirmedSlots": ["deliverables", "features", "pages"],
+    "missingSlots": ["budget", "deadline", "design", "content_ownership", "acceptance"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

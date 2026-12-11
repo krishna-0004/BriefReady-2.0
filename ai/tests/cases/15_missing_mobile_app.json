@@ -1,0 +1,24 @@
+{
+  "id": "missing_05",
+  "category": "missing",
+  "description": "Minimal mobile app inquiry missing almost all specification details",
+  "request": {
+    "projectId": "case-missing-05",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We need a mobile app with sms reminders and email notifications. Must work offline.",
+        "sentAt": "2026-12-01T15:00:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "confirmedSlots": ["deliverables", "features", "constraints"],
+    "missingSlots": ["pages", "design", "content_ownership", "budget", "deadline", "acceptance"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

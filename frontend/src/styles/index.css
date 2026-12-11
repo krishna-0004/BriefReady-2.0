@@ -1,0 +1,201 @@
+@import "tailwindcss";
+
+@theme {
+  /* Core evidence-desk palette */
+  --color-paper: #faf8f4;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f3efe7;
+  --color-surface-subtle: #f7f4ee;
+  --color-border: #e2ddd3;
+  --color-border-strong: #cec7b9;
+  --color-ink: #16181d;
+  --color-ink-muted: #555b68;
+
+  /* Single vivid cobalt accent & highlighter-yellow evidence */
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
+  --color-accent-soft: #eff4ff;
+  --color-highlight: #fef08a;
+
+  /* Semantic statuses */
+  --color-confirmed: #15803d;
+  --color-confirmed-soft: #ecfdf5;
+  --color-unclear: #b45309;
+  --color-unclear-soft: #fffbeb;
+  --color-missing: #b91c1c;
+  --color-missing-soft: #fef2f2;
+
+  /* Typography */
+  --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  --font-sans: "Instrument Sans", system-ui, -apple-system, sans-serif;
+
+  /* Elevation & radius scales */
+  --shadow-desk-sm: 0 1px 2px rgba(22, 24, 29, 0.04), 0 1px 1px rgba(22, 24, 29, 0.02);
+  --shadow-desk-md: 0 6px 20px -6px rgba(22, 24, 29, 0.08), 0 2px 6px -1px rgba(22, 24, 29, 0.04);
+  --shadow-desk-lg: 0 18px 40px -12px rgba(22, 24, 29, 0.14), 0 4px 12px -2px rgba(22, 24, 29, 0.05);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Subtle desk grid backdrop (static, non-distracting) */
+.desk-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(22, 24, 29, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(22, 24, 29, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Subtle custom scrollbars for independent workspace panes */
+.desk-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+.desk-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.desk-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.desk-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--color-border);
+  border-radius: 999px;
+}
+.desk-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-border-strong);
+}
+
+/* Highlighter yellow reserved strictly for quoted client evidence */
+.evidence-quote {
+  background-color: var(--color-highlight);
+  color: var(--color-ink);
+  padding: 0.05rem 0.28rem;
+  border-radius: 0.25rem;
+}
+
+@keyframes evidenceSweep {
+  0% {
+    background-size: 0% 100%;
+    box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.28);
+  }
+  55% {
+    background-size: 100% 100%;
+    box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16);
+  }
+  100% {
+    background-size: 100% 100%;
+    box-shadow: 0 0 0 0 rgba(29, 78, 216, 0);
+  }
+}
+
+.evidence-sweep {
+  background-color: transparent;
+  background-image: linear-gradient(var(--color-highlight), var(--color-highlight));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: evidenceSweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes deskEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes panelFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes approvalStamp {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-desk-enter {
+  animation: deskEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-desk-stagger {
+  animation: deskEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--stagger-index, 0), 8) * 32ms);
+}
+
+.animate-panel-fade {
+  animation: panelFade 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-in {
+  animation: modalIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-approval-stamp {
+  animation: approvalStamp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .evidence-sweep {
+    background-color: var(--color-highlight);
+    animation: none;
+  }
+}

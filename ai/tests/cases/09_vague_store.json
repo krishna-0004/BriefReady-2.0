@@ -1,0 +1,24 @@
+{
+  "id": "vague_04",
+  "category": "vague",
+  "description": "Vague e-commerce request with uncertain budget and timeline",
+  "request": {
+    "projectId": "case-vague-04",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "Looking for a clean online store with checkout flow and several pages. Budget around $3k maybe, on a flexible timeline, photos later.",
+        "sentAt": "2026-12-01T12:45:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "ask",
+    "unclearSlots": ["core_flow", "pages", "design", "budget", "deadline", "content_ownership"],
+    "forbiddenConfirmedSlots": ["pages", "design", "budget", "deadline", "content_ownership"],
+    "conflictSlots": [],
+    "maxQuestions": 3
+  }
+}

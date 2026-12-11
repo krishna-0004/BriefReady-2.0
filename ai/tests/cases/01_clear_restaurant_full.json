@@ -1,0 +1,33 @@
+{
+  "id": "clear_01",
+  "category": "clear",
+  "description": "Clear restaurant website brief with all major slots stated",
+  "request": {
+    "projectId": "case-clear-01",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We need a restaurant website with contact form and table reservations only. Pages: Home, Menu, Reservations and Contact. Use our brand guide colors #1E3A8A. We have all copy and images ready. Budget is $4,500. Delivery on 15 January 2027. Must be mobile-first. Our IT team handles hosting and domain. Accepted when booking and contact emails pass staging walkthrough.",
+        "sentAt": "2026-12-01T10:00:00Z"
+      }
+    ],
+    "currentRequirements": []
+  },
+  "expected": {
+    "action": "draft",
+    "confirmedSlots": [
+      "deliverables",
+      "features",
+      "core_flow",
+      "pages",
+      "design",
+      "content_ownership",
+      "budget",
+      "deadline",
+      "acceptance"
+    ],
+    "conflictSlots": [],
+    "maxQuestions": 0
+  }
+}

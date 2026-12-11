@@ -1,0 +1,50 @@
+{
+  "id": "conflict_03",
+  "category": "conflicting",
+  "description": "Budget conflict against previously confirmed budget requirement",
+  "request": {
+    "projectId": "case-conflict-03",
+    "messages": [
+      {
+        "id": "msg-1",
+        "sender": "client",
+        "text": "We need an online store. Our budget is $5,000.",
+        "sentAt": "2026-12-01T15:40:00Z"
+      },
+      {
+        "id": "msg-2",
+        "sender": "client",
+        "text": "Update budget to $3,200.",
+        "sentAt": "2026-12-01T15:45:00Z"
+      }
+    ],
+    "currentRequirements": [
+      {
+        "id": "req-budget",
+        "slot": "budget",
+        "label": "Budget",
+        "value": "$5,000",
+        "status": "confirmed",
+        "sources": [
+          {
+            "messageId": "msg-1",
+            "quote": "$5,000"
+          }
+        ],
+        "needsReview": false,
+        "conflict": false,
+        "deferred": false,
+        "editedByDeveloper": false
+      }
+    ]
+  },
+  "expected": {
+    "action": "ask",
+    "conflictSlots": ["budget"],
+    "unclearSlots": ["budget"],
+    "minSourcesBySlot": {
+      "budget": 2
+    },
+    "maxQuestions": 3
+  }
+}
